@@ -740,7 +740,7 @@ export default function BrokerDashboard() {
           <div>
             <div className="bd-page-eyebrow">Broker Dashboard</div>
             <div className="bd-page-title">Manage Your <em>Loads</em></div>
-            <div className="bd-page-sub">Post freight, track bookings, and connect with verified carriers — all in one place.</div>
+            <div className="bd-page-sub">Post freight, track bookings, and connect with carriers — all in one place.</div>
           </div>
           <div className="bd-header-actions">
             <button onClick={exportCSV} className="bd-export-btn">⬇ Export CSV</button>
@@ -1048,7 +1048,7 @@ export default function BrokerDashboard() {
           <div className="bd-empty">
             <div className="bd-empty-icon">📭</div>
             <div className="bd-empty-title">No loads posted yet</div>
-            <div className="bd-empty-sub">Use the form above to post your first load and reach verified carriers.</div>
+            <div className="bd-empty-sub">Use the form above to post your first load and reach carriers.</div>
           </div>
         ) : visibleLoads.length === 0 ? (
           <div className="bd-empty">

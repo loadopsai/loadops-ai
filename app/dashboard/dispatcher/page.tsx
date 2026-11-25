@@ -449,7 +449,6 @@ if (!permission.allowed) {
                 <div className="dd-card-title-icon" style={{ background: "#EDE9FE" }}>🎯</div>
                 Dispatcher Profile
               </div>
-              <div className="dd-verified-badge">✓ VERIFIED DISPATCHER</div>
             </div>
 
             {/* PROFILE IMAGE */}
@@ -564,6 +563,9 @@ if (!permission.allowed) {
               </div>
             </div>
             <div className="dd-form-body">
+              <div style={{ background: "var(--purple-l)", border: "1px solid var(--purple-m)", color: "var(--purple)", borderRadius: 10, padding: "10px 14px", fontSize: "0.76rem", fontWeight: 600, marginBottom: 18 }}>
+                Loads you post here appear on the Explore the Platform load board, where carriers can contact you.
+              </div>
 
               <div className="dd-section-label">Load Details</div>
               <div className="dd-grid-2">
@@ -669,7 +671,7 @@ if (!permission.allowed) {
               <div className="dd-empty">
                 <div className="dd-empty-icon">📭</div>
                 <div className="dd-empty-title">No loads posted yet</div>
-                <div className="dd-empty-sub">Switch to the "Post Load" tab to add your first available load.</div>
+                <div className="dd-empty-sub">Switch to the "Post Load Opportunities" tab to add your first available load.</div>
               </div>
             ) : (
               dispatcherLoads.map((load) => {

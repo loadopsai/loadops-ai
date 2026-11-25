@@ -5,11 +5,15 @@ import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 
+// Broker signup is hidden unless NEXT_PUBLIC_SHOW_BROKERS=true in .env.local
+const SHOW_BROKERS = process.env.NEXT_PUBLIC_SHOW_BROKERS === "true";
+
 function SignupContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  const defaultRole = searchParams.get("role") || "carrier";
+  const requestedRole = searchParams.get("role") || "carrier";
+  const defaultRole = !SHOW_BROKERS && requestedRole === "broker" ? "carrier" : requestedRole;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,11 +50,12 @@ if (typeof window !== "undefined" && (window as any).fbq) {
     }
   };
 
-  const roles = [
+  const allRoles = [
     { value: "carrier",    icon: "🚛", label: "Carrier",    desc: "Find loads & get AI matches" },
     { value: "broker",     icon: "📦", label: "Broker",     desc: "Post loads, find carriers"   },
     { value: "dispatcher", icon: "🎯", label: "Dispatcher", desc: "Build profile, find clients"  },
   ];
+  const roles = SHOW_BROKERS ? allRoles : allRoles.filter((r) => r.value !== "broker");
 
   const roleColors: Record<string, { border: string; bg: string; color: string; check: string }> = {
     carrier:    { border: "#C7D9FA", bg: "#EBF1FD", color: "#1A56DB", check: "#1A56DB" },
@@ -247,16 +252,16 @@ if (typeof window !== "undefined" && (window as any).fbq) {
             The smarter way<br />to move <em>freight</em>
           </div>
           <p className="sg-left-sub">
-            AI freight matching, verified load boards, dispatcher portfolios,
-            and 3 dedicated dashboards — all in one platform. No cold calls, no chaos.
+            AI load matching, dispatcher profiles and dedicated dashboards —
+            all in one platform, built for U.S. trucking.
           </p>
 
           <div className="sg-features">
             {[
-              { icon: "⚡", title: "AI Loads to Your Inbox",   desc: "Matching loads land in your inbox in under 4 seconds — before other carriers even see them." },
-              { icon: "🎯", title: "Role-Specific Dashboard",  desc: "Carriers, brokers, and dispatchers each get a custom dashboard built for their workflow." },
-              { icon: "🔇", title: "Zero Spam Calls",          desc: "Everything is handled digitally. Accept loads, confirm rates, and go — no phone calls needed." },
-              { icon: "✅", title: "Verified Brokers & Loads", desc: "Every broker has a credit score and payment history. Every load is verified before it posts." },
+              { icon: "⚡", title: "AI Load Alerts",           desc: "Get alerts for loads that match your lanes and equipment, so you can act quickly." },
+              { icon: "🎯", title: "Role-Specific Dashboard",  desc: SHOW_BROKERS ? "Carriers, brokers, and dispatchers each get a custom dashboard built for their workflow." : "Carriers and dispatchers each get a custom dashboard built for their workflow." },
+              { icon: "💬", title: "Work Digitally",            desc: "Message dispatchers and review load details in one place, without endless phone calls." },
+              ...(SHOW_BROKERS ? [{ icon: "📦", title: "Broker Load Posting",      desc: "Brokers can post loads and carriers can review them and get in touch directly." }] : []),
             ].map((f, i) => (
               <div key={i} className="sg-feat">
                 <div className="sg-feat-icon">{f.icon}</div>
@@ -269,16 +274,7 @@ if (typeof window !== "undefined" && (window as any).fbq) {
           </div>
 
           <div className="sg-proof">
-            <div className="sg-proof-avs">
-              <span>JM</span><span>KR</span><span>TS</span><span>AB</span><span>+</span>
-            </div>
-            <div>
-              <div className="sg-proof-txt">Trusted by <b>12,400+</b> professionals</div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 2 }}>
-                <span className="sg-pstars">★★★★★</span>
-                <span className="sg-proof-txt"><b>4.9</b> / 5 rating</span>
-              </div>
-            </div>
+            <div className="sg-proof-txt"><b>Free 7-day trial</b> · No credit card required</div>
           </div>
         </div>
 
@@ -294,7 +290,7 @@ if (typeof window !== "undefined" && (window as any).fbq) {
           {/* ROLE SELECTOR */}
           <div style={{ marginBottom: 8 }}>
             <div className="sg-label">I am a</div>
-            <div className="sg-role-grid">
+            <div className="sg-role-grid" style={{ gridTemplateColumns: `repeat(${roles.length}, 1fr)` }}>
               {roles.map((r) => {
                 const isActive = role === r.value;
                 const c = roleColors[r.value];
@@ -392,7 +388,6 @@ if (typeof window !== "undefined" && (window as any).fbq) {
             <div className="sg-badge">✓ Free 7-Day Trial</div>
             <div className="sg-badge">🔒 SSL Secured</div>
             <div className="sg-badge">No Credit Card</div>
-            <div className="sg-badge">FMCSA Verified</div>
           </div>
 
         </div>

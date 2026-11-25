@@ -1,9 +1,19 @@
 "use client";
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+
+// Broker pages are hidden unless NEXT_PUBLIC_SHOW_BROKERS=true in .env.local
+const SHOW_BROKERS = process.env.NEXT_PUBLIC_SHOW_BROKERS === "true";
 
 export default function BrokerTools() {
   const router = useRouter();
+
+  useEffect(() => {
+    if (!SHOW_BROKERS) router.replace("/");
+  }, [router]);
+
+  if (!SHOW_BROKERS) return null;
 
   return (
     <main style={{ minHeight: "100vh", background: "#FFFFFF", fontFamily: "'Plus Jakarta Sans', sans-serif", color: "#0F1520", overflowX: "hidden" }}>
@@ -292,8 +302,8 @@ export default function BrokerTools() {
             Cover Freight <em>Faster.</em>
           </h1>
           <p className="bt-hero-sub">
-            LoadOps AI gives freight brokers a complete toolkit — post loads to 12,000+ verified carriers,
-            get AI-matched carrier recommendations, track coverage in real-time, and manage everything from one dashboard.
+            LoadOps AI gives freight brokers a complete toolkit — post loads for carriers to discover,
+            get AI-matched carrier recommendations, and manage everything from one dashboard.
           </p>
           <div className="bt-hero-cta">
             <button className="bt-btn bt-btn-primary" onClick={() => router.push("/signup?role=broker")}>
@@ -304,15 +314,7 @@ export default function BrokerTools() {
             </button>
           </div>
           <div className="bt-hero-proof">
-            <div className="bt-proof-avs">
-              <span>CB</span><span>MR</span><span>JT</span><span>AL</span><span>+</span>
-            </div>
-            <div className="bt-proof-txt">Trusted by <b>4,800+</b> brokers</div>
-            <div className="bt-pdiv" />
-            <div className="bt-pstars">★★★★★</div>
-            <div className="bt-proof-txt"><b>4.8</b> / 5 rating</div>
-            <div className="bt-pdiv" />
-            <div className="bt-proof-txt"><b>98%</b> load coverage rate</div>
+            <div className="bt-proof-txt"><b>Free 7-day trial</b> · No credit card required</div>
           </div>
         </div>
       </section>
@@ -320,9 +322,9 @@ export default function BrokerTools() {
       {/* ── STATS ── */}
       <div className="bt-stats">
         <div className="bt-sc"><div className="bt-sn">24<span>/7</span></div><div className="bt-sl">Platform Access</div></div>
-        <div className="bt-sc"><div className="bt-sn">4.2<span>s</span></div><div className="bt-sl">Avg Carrier Match</div></div>
-        <div className="bt-sc"><div className="bt-sn">7<span>Days</span></div><div className="bt-sl"></div>Free Trial</div>
-        <div className="bt-sc"><div className="bt-sn">Zero</div><div className="bt-sl">Spam Calls</div></div>
+        <div className="bt-sc"><div className="bt-sn">AI<span></span></div><div className="bt-sl">Carrier Matching</div></div>
+        <div className="bt-sc"><div className="bt-sn">7<span>Days</span></div><div className="bt-sl">Free Trial</div></div>
+        <div className="bt-sc"><div className="bt-sn">Digital</div><div className="bt-sl">Messaging</div></div>
       </div>
 
       {/* ── CORE TOOLS ── */}
@@ -339,14 +341,14 @@ export default function BrokerTools() {
                 <div className="bt-tool-icon">📦</div>
                 <div className="bt-tool-badge">Load Posting</div>
               </div>
-              <div className="bt-tool-title">Post Loads in 60 Seconds</div>
+              <div className="bt-tool-title">Post Loads in Minutes</div>
               <div className="bt-tool-desc">
                 Fill out one form—pickup, delivery, equipment, rate, and pickup date—and your load opportunity is published instantly, making it easy for interested carriers to discover and contact you.
               </div>
             </div>
             <div className="bt-tool-features">
               <div className="bt-tool-feat">Post load opportunities to qualified carriers instantly</div>
-              <div className="bt-tool-feat">AI carrier matching within 4.2 seconds</div>
+              <div className="bt-tool-feat">AI carrier matching</div>
               <div className="bt-tool-feat">Multi-equipment type support</div>
               <div className="bt-tool-feat">Pickup date & time scheduling</div>
               <div className="bt-tool-feat">Load status tracking (available / booked)</div>
@@ -417,7 +419,7 @@ export default function BrokerTools() {
           <div className="bt-split-grid">
             <div>
               <div className="bt-eyebrow">Load Posting</div>
-              <div className="bt-section-title">Post a load in<br /><em>under 60 seconds</em></div>
+              <div className="bt-section-title">Post a load in<br /><em>just a few minutes</em></div>
               <div className="bt-section-sub" style={{ marginBottom: 28 }}>
                 One simple form. Your load is live on the board the moment you submit — with AI matching already running in the background to find you the right carrier.
               </div>
@@ -478,7 +480,7 @@ export default function BrokerTools() {
                 </div>
                 <div className="bt-mock-field">
                   <div className="bt-mock-field-label">Company & MC</div>
-                  <div className="bt-mock-field-val">Coyote Logistics · MC-123456</div>
+                  <div className="bt-mock-field-val">Your company name · MC number</div>
                 </div>
                 <div className="bt-mock-field">
                   <div className="bt-mock-field-label">Notes</div>
@@ -502,13 +504,13 @@ export default function BrokerTools() {
           <div className="bt-match-mock">
             <div className="bt-match-header">
               <div className="bt-match-title">🤖 AI Carrier Matches</div>
-              <div className="bt-match-badge">5 Found</div>
+              <div className="bt-match-badge">4 Matches</div>
             </div>
             {[
-              { initials: "JT", bg: "#EBF1FD", color: "#1A56DB", name: "Johnson Transport", detail: "Dry Van · Dallas, TX · ★ 4.9 · Pays 14 days", score: 98, scoreBg: "#E6F7EE", scoreColor: "#12A150" },
-              { initials: "MC", bg: "#E6F7EE", color: "#12A150", name: "MidCon Carriers",   detail: "Dry Van · Fort Worth, TX · ★ 4.7 · Pays 21 days", score: 94, scoreBg: "#EBF1FD", scoreColor: "#1A56DB" },
-              { initials: "SR", bg: "#EDE9FE", color: "#7C3AED", name: "Sun Road Freight",  detail: "Dry Van · Irving, TX · ★ 4.6 · Pays 28 days", score: 91, scoreBg: "#EBF1FD", scoreColor: "#1A56DB" },
-              { initials: "PL", bg: "#FEF3C7", color: "#D97706", name: "Plains Logistics",  detail: "Dry Van · Arlington, TX · ★ 4.5 · Pays 30 days", score: 87, scoreBg: "#FEF3C7", scoreColor: "#D97706" },
+              { initials: "LS", bg: "#EBF1FD", color: "#1A56DB", name: "Lone Star Hauling", detail: "Dry Van · Dallas, TX", score: 98, scoreBg: "#E6F7EE", scoreColor: "#12A150" },
+              { initials: "PL", bg: "#E6F7EE", color: "#12A150", name: "Prairie Line Transport",   detail: "Dry Van · Fort Worth, TX", score: 94, scoreBg: "#EBF1FD", scoreColor: "#1A56DB" },
+              { initials: "BR", bg: "#EDE9FE", color: "#7C3AED", name: "Blue Ridge Freight",  detail: "Dry Van · Irving, TX", score: 91, scoreBg: "#EBF1FD", scoreColor: "#1A56DB" },
+              { initials: "SR", bg: "#FEF3C7", color: "#D97706", name: "Summit Road Carriers",  detail: "Dry Van · Arlington, TX", score: 87, scoreBg: "#FEF3C7", scoreColor: "#D97706" },
             ].map((m, i) => (
               <div key={i} className="bt-match-item">
                 <div className="bt-match-avatar" style={{ background: m.bg, color: m.color }}>{m.initials}</div>
@@ -519,6 +521,7 @@ export default function BrokerTools() {
                 <div className="bt-match-score" style={{ background: m.scoreBg, color: m.scoreColor }}>{m.score}% match</div>
               </div>
             ))}
+            <div style={{ padding: "8px 20px", fontSize: "0.62rem", color: "var(--txt4)", borderTop: "1px solid var(--border)" }}>Sample data for illustration</div>
           </div>
 
           <div>
@@ -531,7 +534,7 @@ export default function BrokerTools() {
               {[
                 { icon: "📍", title: "Location-Based Matching",   desc: "Prioritizes carriers already in or near your pickup area to minimize deadhead and speed up acceptance." },
                 { icon: "⭐", title: "Reliability Scoring",       desc: "Carriers are ranked by on-time delivery rate, booking speed, and rating history from other brokers." },
-                { icon: "🔒", title: "Verified Credentials",      desc: "Every matched carrier has verified MC authority, active insurance, and a USDOT number on file." },
+                { icon: "🔒", title: "Carrier Credentials",        desc: "Carriers can show their MC authority and USDOT number on their profile so you can review them." },
                 { icon: "📊", title: "Payment History Visible",   desc: "See how quickly each broker pays — brokers are rated by carriers so everyone can make informed decisions." },
               ].map((f, i) => (
                 <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
@@ -557,7 +560,7 @@ export default function BrokerTools() {
           </div>
           <div className="bt-feat-grid">
             {[
-              { icon: "📦", label: "Load Posting",           desc: "Post loads in under 60 seconds with all required details and automatic carrier notification." },
+              { icon: "📦", label: "Load Posting",           desc: "Post loads in minutes with all required details and automatic carrier notification." },
               { icon: "🤖", label: "AI Carrier Matching",    desc: "AI instantly surfaces the most relevant, available, and reliable carriers for each load." },
               { icon: "📋", label: "Rate Confirmations",     desc: "Auto-generated digital rate cons when a carrier books. No email back-and-forth needed." },
               { icon: "📊", label: "Load Analytics",         desc: "Track posted loads, booking rates, average rates, and carrier response times." },
@@ -568,7 +571,7 @@ export default function BrokerTools() {
               { icon: "📬", label: "AI Email Alerts",        desc: "When you post a load, AI emails matched carriers automatically — increasing coverage speed." },
               { icon: "⭐", label: "Carrier Ratings",        desc: "Rate carriers after each load. Access the full rating history before you book." },
               { icon: "🗂",  label: "Load History",          desc: "Full audit trail of all posted loads, bookings, confirmations, and carrier communications." },
-              { icon: "🔒", label: "Secure Platform",        desc: "SSL encrypted, SOC 2 compliant infrastructure. Your data and load details are protected." },
+              { icon: "🔒", label: "Secure Platform",        desc: "SSL encrypted connections help protect your data and load details." },
             ].map((f, i) => (
               <div key={i} className="bt-feat-card">
                 <div className="bt-feat-icon">{f.icon}</div>
@@ -584,7 +587,7 @@ export default function BrokerTools() {
       <section className="bt-section">
         <div className="bt-eyebrow purple">Why LoadOps AI</div>
         <div className="bt-section-title">LoadOps AI vs <em>traditional methods</em></div>
-        <div className="bt-section-sub">See why 4,800+ brokers are moving away from DAT, phone calls, and spreadsheets to LoadOps AI.</div>
+        <div className="bt-section-sub">See how LoadOps AI compares with phone calls, spreadsheets and traditional load boards.</div>
 
         <div className="bt-compare-wrap">
           <div className="bt-compare-head">
@@ -594,15 +597,15 @@ export default function BrokerTools() {
           </div>
           {[
             { feat: "Carrier Discovery",       old: "Phone calls & DAT search",     now: "✓ AI instant matching"          },
-            { feat: "Load Posting Speed",       old: "15–30 minutes per load",       now: "✓ Under 60 seconds"             },
-            { feat: "Carrier Vetting",          old: "Manual SAFER check",           now: "✓ Auto-verified with score"     },
+            { feat: "Load Posting Speed",       old: "Phone calls & manual posting", now: "✓ One simple form"              },
+            { feat: "Carrier Vetting",          old: "Manual SAFER check",           now: "✓ MC & USDOT on profile"        },
             { feat: "Rate Confirmation",        old: "Email PDF back-and-forth",     now: "✓ Auto-generated on booking"    },
             { feat: "Carrier Contact",          old: "Cold calls to 20+ carriers",   now: "✓ Zero calls — digital only"    },
-            { feat: "Coverage Time",            old: "Hours to find a truck",        now: "✓ Average 4.2 seconds match"    },
+            { feat: "Coverage Time",            old: "Hours to find a truck",        now: "✓ AI-assisted matching"        },
             { feat: "Load Tracking",            old: "Phone calls & status emails",  now: "✓ Real-time dashboard tracking" },
             { feat: "Payment History",          old: "Not available upfront",        now: "✓ Visible on every carrier"     },
             { feat: "Dispatcher Access",        old: "Not available",                now: "✓ Full dispatcher marketplace"  },
-            { feat: "Cost",                     old: "DAT: $150–$600/month",         now: "✓ From $49/month"               },
+            { feat: "Cost",                     old: "Varies by load board",         now: "✓ Free 7-day trial"             },
           ].map((r, i) => (
             <div key={i} className="bt-compare-row">
               <div className="bt-compare-feat">{r.feat}</div>
@@ -624,7 +627,7 @@ export default function BrokerTools() {
           <div className="bt-steps">
             {[
               { n: "01", icon: "📦", title: "Create Broker Account",  desc: "Sign up, verify your MC authority and FMCSA broker license, and get access to your broker dashboard instantly." },
-              { n: "02", icon: "📝", title: "Post Your Load",          desc: "Fill in pickup, delivery, equipment, rate, and pickup date. Your load goes live in under 60 seconds." },
+              { n: "02", icon: "📝", title: "Post Your Load",          desc: "Fill in pickup, delivery, equipment, rate, and pickup date. Your load goes live as soon as you submit it." },
               { n: "03", icon: "🤖", title: "AI Finds Carriers",       desc: "The AI engine instantly matches your load to available, verified carriers and sends them inbox alerts automatically." },
               { n: "04", icon: "✅", title: "Carrier Books — Done",    desc: "A carrier accepts digitally. Rate con is auto-generated. Load is covered. Zero phone calls made." },
             ].map((s, i) => (
@@ -644,7 +647,7 @@ export default function BrokerTools() {
       <div className="bt-cta">
         <div className="bt-cta-text">
           <h2>Ready to cover loads<br /><em>without the chaos?</em></h2>
-          <p>Join 4,800+ brokers already using LoadOps AI to post loads, find carriers, and cover freight faster than ever.</p>
+          <p>Create a free account to post loads, find carriers, and cover freight faster.</p>
         </div>
         <div className="bt-cta-btns">
           <button className="bt-cta-btn bt-cta-btn-white" onClick={() => router.push("/signup?role=broker")}>

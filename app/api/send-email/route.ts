@@ -21,7 +21,7 @@ export async function POST(req: Request) {
       await resend.emails.send({
 
         from:
-          "LoadOps AI <onboarding@resend.dev>",
+          "LoadOps AI <alerts@loadopsai.co>",
 
         to,
 

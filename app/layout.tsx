@@ -18,6 +18,10 @@ export const metadata: Metadata = {
   description: "AI Freight Platform",
 };
 const META_PIXEL_ID = "940364195777525";
+
+// Broker features are hidden unless NEXT_PUBLIC_SHOW_BROKERS=true in .env.local
+const SHOW_BROKERS = process.env.NEXT_PUBLIC_SHOW_BROKERS === "true";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
@@ -56,7 +60,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 Load<span style={{ color: "#1A56DB" }}>Ops</span> AI
               </Link>
               <p style={{ fontSize: "0.77rem", color: "#4A5568", lineHeight: 1.65, maxWidth: 220 }}>
-                The only freight platform built for carriers, brokers, and dispatchers equally — powered by AI.
+                {SHOW_BROKERS
+                  ? "The only freight platform built for carriers, brokers, and dispatchers equally — powered by AI."
+                  : "The freight platform built for carriers and dispatchers — powered by AI."}
               </p>
             </div>
 
@@ -66,7 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 { href: "/ai-matching",    label: "AI Matching"     },
                 { href: "/dispatcher-hub", label: "Dispatcher Hub"  },
                 { href: "/carrier-tools",  label: "Carrier Tools"   },
-                { href: "/broker-tools",   label: "Broker Tools"    },
+                ...(SHOW_BROKERS ? [{ href: "/broker-tools", label: "Broker Tools" }] : []),
               ]},
               { title: "Policies", links: [
                 { href: "/privacy-policy",   label: "Privacy Policy"   },

@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/app/lib/supabase";
 
+// Brokers are hidden until the platform is established. Set NEXT_PUBLIC_SHOW_BROKERS=true to bring them back.
+const SHOW_BROKERS = process.env.NEXT_PUBLIC_SHOW_BROKERS === "true";
+
 type Load = {
   id: string;
   company_name: string;
@@ -25,13 +28,6 @@ type Load = {
   broker_verified?: boolean;
   created_at?: string;
 };
-
-const FALLBACK_LOADS: Load[] = [
-  { id: "fallback-1", company_name: "Coyote Logistics", pickup_location: "Dallas, TX", delivery_location: "Chicago, IL", distance: "1042", pickup_date: "2026-06-18", equipment: "Dry Van", weight: "42000", total_rate: "2840", broker_verified: true, status: "available" },
-  { id: "fallback-2", company_name: "Echo Global", pickup_location: "Atlanta, GA", delivery_location: "Miami, FL", distance: "662", pickup_date: "2026-06-19", equipment: "Reefer", weight: "38500", total_rate: "2210", broker_verified: true, status: "available" },
-  { id: "fallback-3", company_name: "XPO Logistics", pickup_location: "Los Angeles, CA", delivery_location: "Phoenix, AZ", distance: "370", pickup_date: "2026-06-19", equipment: "FlatBed", weight: "44800", total_rate: "1480", broker_verified: true, status: "available" },
-  { id: "fallback-4", company_name: "CH Robinson", pickup_location: "Houston, TX", delivery_location: "Nashville, TN", distance: "890", pickup_date: "2026-06-20", equipment: "Dry Van", weight: "40200", total_rate: "2670", broker_verified: false, status: "available" },
-];
 
 const EQ_CLASS: Record<string, string> = {
   "Dry Van": "eq-v",
@@ -81,8 +77,8 @@ export default function Home() {
         setLoads(data as Load[]);
         setTotalLoadCount(count ?? data.length);
       } else {
-        setLoads(FALLBACK_LOADS);
-        setTotalLoadCount(48241);
+        setLoads([]);
+        setTotalLoadCount(0);
       }
       setLoadsLoading(false);
     };
@@ -129,7 +125,11 @@ export default function Home() {
         status: "pending",
       }]);
 
-      if (bookingError) console.log(bookingError.message);
+      if (bookingError) {
+        console.log(bookingError.message);
+        setToast("Couldn't send your booking request — please try again.");
+        return;
+      }
 
       setBookedIds(prev => [...prev, load.id]);
       setToast(`Booking request sent · ${cap(load.pickup_location)} → ${cap(load.delivery_location)}`);
@@ -344,6 +344,9 @@ export default function Home() {
         /* DASHBOARDS */
         .dashboards { padding: 80px 5%; background: var(--white); }
         .dash-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 20px; }
+        .dash-grid.two { grid-template-columns: repeat(2,1fr); max-width: 900px; margin: 0 auto; }
+        .sample-note { font-size: 0.68rem; color: var(--txt4); margin-top: 12px; line-height: 1.5; }
+        .link-btn { background: none; border: none; padding: 0; margin-top: 14px; font-size: 0.78rem; font-weight: 700; color: var(--purple); cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; }
         .dash-card { border-radius: 18px; overflow: hidden; border: 1px solid var(--border); transition: transform 0.22s, box-shadow 0.22s; }
         .dash-card:hover { transform: translateY(-4px); box-shadow: 0 16px 48px rgba(0,0,0,0.09); }
         .dash-header { padding: 28px 28px 22px; }
@@ -504,7 +507,7 @@ export default function Home() {
 
         /* RESPONSIVE */
         @media (max-width: 900px) {
-          .dash-grid, .ai-grid, .dispatch-grid { grid-template-columns: 1fr; }
+          .dash-grid, .dash-grid.two, .ai-grid, .dispatch-grid { grid-template-columns: 1fr; }
           .stats { grid-template-columns: repeat(2, 1fr); }
           .steps { grid-template-columns: repeat(2, 1fr); }
           .board-head, .board-row { grid-template-columns: 2fr 1fr 0.7fr 80px; }
@@ -514,7 +517,7 @@ export default function Home() {
           .board-row > div:nth-child(4) { display: none; }
         }
         @media (max-width: 600px) {
-          .dash-grid { grid-template-columns: 1fr; }
+          .dash-grid, .dash-grid.two { grid-template-columns: 1fr; }
           .steps { grid-template-columns: 1fr; }
           .stats { grid-template-columns: repeat(2, 1fr); }
           .step-arr { display: none; }
@@ -532,13 +535,22 @@ export default function Home() {
             {" "}AI Loads Delivered Directly to Your Inbox
           </div>
 
-          <h1>
-            One Platform for Carriers,<br />
-            Brokers &amp; <em>Dispatchers</em>
-          </h1>
+          {SHOW_BROKERS ? (
+            <h1>
+              One Platform for Carriers,<br />
+              Brokers &amp; <em>Dispatchers</em>
+            </h1>
+          ) : (
+            <h1>
+              One Platform for Carriers<br />
+              &amp; <em>Dispatchers</em>
+            </h1>
+          )}
 
           <p className="hero-sub">
-            AI freight matching, verified load boards, dispatcher portfolios, and 3 dedicated dashboards — everything in one place.
+            {SHOW_BROKERS
+              ? "AI freight matching, a live load board, dispatcher profiles, and 3 dedicated dashboards — everything in one place."
+              : "AI load matching, a live load board, dispatcher profiles, and a route planner — built for carriers and dispatchers."}
           </p>
 
           <div className="role-selector">
@@ -549,6 +561,7 @@ export default function Home() {
                 <small>Find loads, get AI matches</small>
               </span>
             </button>
+            {SHOW_BROKERS && (
             <button className="role-btn broker" onClick={() => router.push("/signup?role=broker")}>
               <span className="role-icon">📦</span>
               <span className="role-label">
@@ -556,6 +569,7 @@ export default function Home() {
                 <small>Post loads, find carriers</small>
               </span>
             </button>
+            )}
             <button className="role-btn dispatch" onClick={() => router.push("/signup?role=dispatcher")}>
               <span className="role-icon">🎯</span>
               <span className="role-label">
@@ -568,43 +582,52 @@ export default function Home() {
           <p className="hero-or">or</p>
 
           <div className="hero-cta-row">
-            <button className="hbtn hbtn-primary" onClick={() => router.push("/platform")}>
-              Explore the Platform →
-            </button>
-            <button className="hbtn hbtn-ghost" onClick={() => router.push("/dispatchers")}>
-              Find Dispatchers
-            </button>
+            {SHOW_BROKERS ? (
+              <>
+                <button className="hbtn hbtn-primary" onClick={() => router.push("/platform")}>
+                  Explore the Platform →
+                </button>
+                <button className="hbtn hbtn-ghost" onClick={() => router.push("/dispatchers")}>
+                  Find Dispatchers
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="hbtn hbtn-primary" onClick={() => router.push("/dispatchers")}>
+                  Find Dispatchers →
+                </button>
+                <button className="hbtn hbtn-ghost" onClick={() => router.push("/platform")}>
+                  Explore the Platform
+                </button>
+              </>
+            )}
           </div>
 
           <div className="hero-proof">
-            <div className="proof-avs">
-              <span>JM</span><span>KR</span><span>TS</span><span>AB</span><span>+</span>
-            </div>
-            <div className="proof-txt">Trusted by <b>12,400+</b> professionals</div>
+            <div className="proof-txt"><b>7-day</b> free trial</div>
             <div className="pdiv" />
-            <div className="pstars">★★★★★</div>
-            <div className="proof-txt"><b>4.9</b> / 5 rating</div>
+            <div className="proof-txt"><b>No</b> credit card required</div>
             <div className="pdiv" />
-            <div className="proof-txt"><b>Zero</b> spam calls</div>
+            <div className="proof-txt"><b>No</b> cold calls</div>
           </div>
         </div>
       </section>
 
       {/* ── STATS ── */}
       <div className="stats">
-  <div className="sc"><div className="sn">3</div><div className="sl">Dedicated Dashboards</div></div>
-  <div className="sc"><div className="sn">Zero</div><div className="sl">Cold Calls Required</div></div>
-  <div className="sc"><div className="sn">24<span>/7</span></div><div className="sl">AI Load Matching</div></div>
-  <div className="sc"><div className="sn">100<span>%</span></div><div className="sl">Digital Booking</div></div>
-</div>
+        <div className="sc"><div className="sn">{SHOW_BROKERS ? "3" : "2"}</div><div className="sl">Dedicated Dashboards</div></div>
+        <div className="sc"><div className="sn">7<span>-day</span></div><div className="sl">Free Trial</div></div>
+        <div className="sc"><div className="sn">24<span>/7</span></div><div className="sl">AI Load Alerts</div></div>
+        <div className="sc"><div className="sn">Zero</div><div className="sl">Cold Calls Required</div></div>
+      </div>
 
       {/* ── 3 DASHBOARDS ── */}
       <section className="dashboards">
-        <div className="section-eyebrow">3 Dedicated Dashboards</div>
+        <div className="section-eyebrow">{SHOW_BROKERS ? "3" : "2"} Dedicated Dashboards</div>
         <div className="section-title">Your role. Your dashboard.<br /><em>Your workflow.</em></div>
         <div className="section-sub">No more one-size-fits-all platforms. Every user type gets a custom dashboard built for how they actually work.</div>
 
-        <div className="dash-grid">
+        <div className={`dash-grid${SHOW_BROKERS ? "" : " two"}`}>
           <div className="dash-card dash-carrier">
             <div className="dash-header">
               <div className="dash-icon-row">
@@ -612,20 +635,20 @@ export default function Home() {
                 <div className="dash-tag">Carrier Dashboard</div>
               </div>
               <div className="dash-title">Built for Truck Owners</div>
-              <div className="dash-desc">AI loads delivered directly to your inbox. See rates, book instantly, no phone calls ever.</div>
+              <div className="dash-desc">AI load alerts delivered to your inbox. See rates up front and send booking requests without phone calls.</div>
             </div>
             <div className="dash-features">
               <div className="df">AI load matching to your inbox</div>
               <div className="df">Filter dispatchers by specialty &amp; rate</div>
-              <div className="df">Live rate intelligence by lane</div>
-              <div className="df">Broker credit scores &amp; reviews</div>
-              <div className="df">One-click booking &amp; confirmations</div>
+              <div className="df">Route planner with weather, fuel &amp; tolls</div>
+              <div className="df">Live load board with one-click booking requests</div>
             </div>
             <div className="dash-footer">
               <button className="dash-cta" onClick={() => router.push("/signup?role=carrier")}>Join as Carrier →</button>
             </div>
           </div>
 
+          {SHOW_BROKERS && (
           <div className="dash-card dash-broker">
             <div className="dash-header">
               <div className="dash-icon-row">
@@ -633,10 +656,10 @@ export default function Home() {
                 <div className="dash-tag">Broker Dashboard</div>
               </div>
               <div className="dash-title">Built for Brokers</div>
-              <div className="dash-desc">Post loads and have AI instantly surface verified, reliable carriers for your freight.</div>
+              <div className="dash-desc">Post your loads so carriers on the platform can find and request them.</div>
             </div>
             <div className="dash-features">
-              <div className="df">Post loads to 12,000+ carriers</div>
+              <div className="df">Post loads for carriers to find</div>
               <div className="df">AI carrier matching &amp; vetting</div>
               <div className="df">Real-time carrier availability</div>
               <div className="df">Digital rate confirmations</div>
@@ -646,6 +669,7 @@ export default function Home() {
               <button className="dash-cta" onClick={() => router.push("/signup?role=broker")}>Join as Broker →</button>
             </div>
           </div>
+          )}
 
           <div className="dash-card dash-dispatcher">
             <div className="dash-header">
@@ -658,10 +682,9 @@ export default function Home() {
             </div>
             <div className="dash-features">
               <div className="df">Full professional profile &amp; portfolio</div>
-              <div className="df">Post your availability &amp; specialty</div>
-              <div className="df">Get matched with carriers automatically</div>
-              <div className="df">Manage multiple carrier accounts</div>
-              <div className="df">Earnings tracking &amp; performance stats</div>
+              <div className="df">Share your availability &amp; specialty</div>
+              <div className="df">List your equipment experience &amp; lanes</div>
+              <div className="df">Get found by carriers in the directory</div>
             </div>
             <div className="dash-footer">
               <button className="dash-cta" onClick={() => router.push("/signup?role=dispatcher")}>Join as Dispatcher →</button>
@@ -677,28 +700,28 @@ export default function Home() {
             <div className="ai-badge-pill">🤖 AI Matching Engine</div>
             <div className="section-title">Loads come to <em>you.</em><br />Not the other way around.</div>
             <div className="section-sub" style={{ marginBottom: 0 }}>
-              Our AI learns your lanes, equipment, and preferences — then pushes matching loads straight to your inbox the moment they&apos;re posted.
+              Tell the AI your lanes and equipment — matching loads are sent straight to your inbox as they&apos;re posted.
             </div>
             <div className="ai-feature-list">
               <div className="af">
                 <div className="af-icon">⚡</div>
                 <div>
                   <div className="af-title">Instant inbox delivery</div>
-                  <div className="af-desc">New loads matching your profile land in your inbox before other carriers even see them on the board.</div>
+                  <div className="af-desc">New loads matching your profile are sent to your inbox as soon as they are posted, so you don&apos;t have to keep refreshing the board.</div>
                 </div>
               </div>
               <div className="af">
                 <div className="af-icon">🧠</div>
                 <div>
                   <div className="af-title">Learns your preferences</div>
-                  <div className="af-desc">The more you use it, the smarter it gets. AI tracks what you book and improves matches over time.</div>
+                  <div className="af-desc">Set your equipment, home region and preferred lanes once, and update them whenever your plans change.</div>
                 </div>
               </div>
               <div className="af">
                 <div className="af-icon">🔇</div>
                 <div>
                   <div className="af-title">Zero spam calls</div>
-                  <div className="af-desc">No broker cold calls. Everything is handled digitally — book, confirm, and go.</div>
+                  <div className="af-desc">Everything is handled digitally — review the load, send your request, and go.</div>
                 </div>
               </div>
             </div>
@@ -706,21 +729,21 @@ export default function Home() {
 
           <div className="ai-inbox-mock">
             <div className="inbox-header">
-              <div className="inbox-title">📬 AI Load Inbox</div>
+              <div className="inbox-title">📬 AI Load Inbox <span style={{ fontWeight: 500, color: "var(--txt4)" }}>· sample</span></div>
               <div className="inbox-badge">3 New</div>
             </div>
             {[
-              { initials: "CL", bg: "#EBF1FD", color: "#1A56DB", name: "Coyote Logistics", route: "Dallas, TX → Chicago, IL · 1,042 mi · Dry Van", rate: "$2,840 · $2.73/mi", time: "2 min ago", unread: true },
-              { initials: "EG", bg: "#E6F7EE", color: "#12A150", name: "Echo Global", route: "Atlanta, GA → Miami, FL · 662 mi · Reefer", rate: "$2,210 · $3.34/mi", time: "8 min ago", unread: true },
-              { initials: "XP", bg: "#FEF3C7", color: "#D97706", name: "XPO Logistics", route: "Los Angeles, CA → Phoenix, AZ · 370 mi · Flatbed", rate: "$1,480 · $4.00/mi", time: "15 min ago", unread: true },
-              { initials: "CH", bg: "#EFF1F5", color: "#4A5568", name: "CH Robinson", route: "Houston, TX → Nashville, TN · 890 mi · Dry Van", rate: "$2,670 · $3.00/mi", time: "1 hr ago", unread: false },
+              { initials: "SF", bg: "#EBF1FD", color: "#1A56DB", name: "Summit Freight", route: "Dallas, TX → Chicago, IL · 1,042 mi · Dry Van", rate: "$2,840 · $2.73/mi", time: "2 min ago", unread: true },
+              { initials: "BR", bg: "#E6F7EE", color: "#12A150", name: "Blue Ridge Logistics", route: "Atlanta, GA → Miami, FL · 662 mi · Reefer", rate: "$2,210 · $3.34/mi", time: "8 min ago", unread: true },
+              { initials: "WP", bg: "#FEF3C7", color: "#D97706", name: "Westport Carriers", route: "Los Angeles, CA → Phoenix, AZ · 370 mi · Flatbed", rate: "$1,480 · $4.00/mi", time: "15 min ago", unread: true },
+              { initials: "LS", bg: "#EFF1F5", color: "#4A5568", name: "Lone Star Hauling", route: "Houston, TX → Nashville, TN · 890 mi · Dry Van", rate: "$2,670 · $3.00/mi", time: "1 hr ago", unread: false },
             ].map((item, i) => (
               <div key={i} className={`inbox-item${item.unread ? " unread" : ""}`}>
                 <div className="inbox-avatar" style={{ background: item.bg, color: item.color }}>{item.initials}</div>
                 <div className="inbox-body">
                   <div className="inbox-from">
                     {item.name}
-                    {item.unread && <span className="vbadge">VERIFIED</span>}
+                    {item.unread && <span className="vbadge">NEW</span>}
                   </div>
                   <div className="inbox-route">{item.route}</div>
                   <div className="inbox-meta">
@@ -730,6 +753,7 @@ export default function Home() {
                 </div>
               </div>
             ))}
+            <div className="sample-note" style={{ padding: "0 20px 14px" }}>Sample alerts for illustration.</div>
           </div>
         </div>
       </section>
@@ -740,7 +764,7 @@ export default function Home() {
           <div>
             <div className="section-eyebrow">Dispatcher Network</div>
             <div className="section-title">Find the perfect dispatcher<br /><em>for your operation.</em></div>
-            <div className="section-sub">Every dispatcher has a full professional profile — their lanes, specialties, rates, and track record. You choose who works for you.</div>
+            <div className="section-sub">Dispatchers build a professional profile with their experience, specialties and lanes. Browse the directory and choose who you want to work with.</div>
             <div className="filter-pills">
               <div className="fpill active">All Dispatchers</div>
               <div className="fpill">Dry Van</div>
@@ -749,24 +773,25 @@ export default function Home() {
               <div className="fpill">Sprinter Van</div>
               <div className="fpill">OTR</div>
             </div>
+            <button className="link-btn" onClick={() => router.push("/dispatchers")}>Browse the dispatcher directory →</button>
           </div>
 
           <div className="profile-cards">
             {[
-              { bg: "#EBF1FD", name: "Marcus Reid", spec: "Dry Van · OTR Specialist · 7 yrs experience", tags: ["Midwest", "Southeast", "Full Truckload"], rate: "$350", per: "/week" },
-              { bg: "#E6F7EE", name: "Tanya Brooks", spec: "Reefer · Temperature Controlled Expert · 5 yrs", tags: ["Northeast", "Texas Corridor"], rate: "$300", per: "/week" },
-              { bg: "#EDE9FE", name: "James Okafor", spec: "Flatbed · Oversize Load · 10 yrs experience", tags: ["West Coast", "Heavy Haul"], rate: "$400", per: "/week" },
+              { bg: "#EBF1FD", name: "Marcus Reid", spec: "Dry Van · OTR Specialist", tags: ["Midwest", "Southeast", "Full Truckload"] },
+              { bg: "#E6F7EE", name: "Tanya Brooks", spec: "Reefer · Temperature Controlled", tags: ["Northeast", "Texas Corridor"] },
+              { bg: "#EDE9FE", name: "James Okafor", spec: "Flatbed · Oversize Load", tags: ["West Coast", "Heavy Haul"] },
             ].map((p, i) => (
               <div key={i} className="profile-card">
                 <div className="profile-avatar" style={{ background: p.bg }}>👤</div>
                 <div className="profile-info">
-                  <div className="profile-name">{p.name} <span className="verified-badge">✓ VERIFIED</span></div>
+                  <div className="profile-name">{p.name}</div>
                   <div className="profile-spec">{p.spec}</div>
                   <div className="profile-tags">{p.tags.map(t => <span key={t} className="ptag">{t}</span>)}</div>
                 </div>
-                <div className="profile-rate">{p.rate}<small>{p.per}</small></div>
               </div>
             ))}
+            <div className="sample-note">Sample profiles for illustration. See real dispatcher profiles in the directory.</div>
           </div>
         </div>
       </section>
@@ -774,15 +799,19 @@ export default function Home() {
       {/* ── LIVE LOAD BOARD ── */}
       <section className="board-section">
         <div className="section-eyebrow">Live Load Board</div>
-        <div className="section-title">{(totalLoadCount ?? 48241).toLocaleString()}+ loads. <em>Right now.</em></div>
-        <div className="section-sub" style={{ marginBottom: 28 }}>Every load is verified. Every broker is rated. No spam, no ghosts.</div>
+        <div className="section-title">
+          {totalLoadCount && totalLoadCount > 0
+            ? <>{totalLoadCount.toLocaleString()} open {totalLoadCount === 1 ? "load" : "loads"}. <em>Right now.</em></>
+            : <>Find your next load, <em>live.</em></>}
+        </div>
+        <div className="section-sub" style={{ marginBottom: 28 }}>Live loads from our board, updated as they are posted.</div>
 
         <div className="board-wrap">
           <div className="board-toolbar">
             <input
               className="toolbar-search"
               type="text"
-              placeholder="🔍  Search by origin, destination, or broker..."
+              placeholder="🔍  Search by origin, destination, or company..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -805,12 +834,12 @@ export default function Home() {
               <option>500–1000mi</option>
               <option>1000mi+</option>
             </select>
-            <div className="toolbar-live"><span className="ldot" /> Live · {(totalLoadCount ?? 48241).toLocaleString()} loads</div>
+            <div className="toolbar-live"><span className="ldot" /> Live · {(totalLoadCount ?? 0).toLocaleString()} {totalLoadCount === 1 ? "load" : "loads"}</div>
           </div>
 
           <div className="board-head">
             <div className="bh">Route</div>
-            <div className="bh">Broker</div>
+            <div className="bh">Posted by</div>
             <div className="bh">Equipment</div>
             <div className="bh">Weight</div>
             <div className="bh">Rate</div>
@@ -823,7 +852,7 @@ export default function Home() {
               <div>Loading live loads from the board...</div>
             </div>
           ) : filteredLoads.length === 0 ? (
-            <div className="board-empty">No loads match your filters right now. Try a different search or equipment type.</div>
+            <div className="board-empty">No loads to show right now. Try a different search or equipment type, or check back soon.</div>
           ) : (
             filteredLoads.map((row) => {
               const isBooked = bookedIds.includes(row.id);
@@ -869,13 +898,13 @@ export default function Home() {
       {/* ── HOW IT WORKS ── */}
       <section className="how-section">
         <div className="section-eyebrow">How It Works</div>
-        <div className="section-title">Search to booked in <em>60 seconds.</em></div>
+        <div className="section-title">From sign-up to <em>your first load alert.</em></div>
         <div className="steps">
           {[
-            { n: "01", title: "Choose your role", desc: "Sign up as a Carrier, Broker, or Dispatcher and get your dedicated dashboard instantly.", arr: true },
-            { n: "02", title: "Set your preferences", desc: "Tell the AI your equipment, home region, and preferred lanes. Brokers post their load requirements.", arr: true },
-            { n: "03", title: "AI matches you", desc: "Loads land in your inbox automatically. Carriers find dispatchers. Brokers get matched to the right trucks.", arr: true },
-            { n: "04", title: "Book with one click", desc: "No calls, no spam, no chasing. Accept digitally, get your rate con, and roll.", arr: false },
+            { n: "01", title: "Choose your role", desc: SHOW_BROKERS ? "Sign up as a Carrier, Broker, or Dispatcher and get your dedicated dashboard." : "Sign up as a Carrier or Dispatcher and get your dedicated dashboard.", arr: true },
+            { n: "02", title: "Set your preferences", desc: SHOW_BROKERS ? "Tell the AI your equipment, home region, and preferred lanes. Brokers post their load requirements." : "Tell the AI your equipment, home region, and preferred lanes. Dispatchers build their profile.", arr: true },
+            { n: "03", title: "Get matched", desc: SHOW_BROKERS ? "Matching loads land in your inbox. Carriers can browse dispatcher profiles." : "Matching loads land in your inbox, and carriers can browse dispatcher profiles.", arr: true },
+            { n: "04", title: "Send a booking request", desc: "Review the load details and send your request straight from the load board — no phone calls needed.", arr: false },
           ].map((s, i) => (
             <div key={i} className="step">
               <div className="step-n">{s.n}</div>
@@ -891,7 +920,7 @@ export default function Home() {
       <div className="cta-banner">
         <div className="cta-text">
           <h2>Everything Freight<br /><em>Finally Connected!</em></h2>
-          <p>Join 12,400+ carriers, brokers, and dispatchers already on LoadOps AI.</p>
+          <p>{SHOW_BROKERS ? "Start your free 7-day trial as a carrier, broker, or dispatcher." : "Start your free 7-day trial as a carrier or dispatcher. No credit card required."}</p>
         </div>
         <div className="cta-btns">
           <button className="cbtn cbtn-white" onClick={() => router.push("/signup")}>Get Started Free →</button>

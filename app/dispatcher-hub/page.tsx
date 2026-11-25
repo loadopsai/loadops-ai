@@ -212,6 +212,8 @@ export default function DispatcherHub() {
         .dh-fpill { padding: 5px 14px; border-radius: 20px; font-size: 0.72rem; font-weight: 600; border: 1.5px solid var(--border2); background: var(--white); color: var(--txt3); cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.15s; }
         .dh-fpill:hover, .dh-fpill.active { background: var(--purple-l); border-color: var(--purple-m); color: var(--purple); }
 
+        .dh-sample-note { font-size: 0.68rem; color: var(--txt4); margin-top: 4px; line-height: 1.5; }
+
         /* ── MAP ── */
         .dh-map-wrap { border-radius: 16px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 8px 32px rgba(0,0,0,0.06); }
 
@@ -285,22 +287,18 @@ export default function DispatcherHub() {
             </button>
           </div>
           <div className="dh-hero-proof">
-            <div className="dh-proof-avs">
-              <span>MR</span><span>TB</span><span>JO</span><span>KL</span><span>+</span>
-            </div>
-            <div className="dh-proof-txt">Trusted by <b>3,200+</b> dispatchers</div>
+            <div className="dh-proof-txt"><b>7-day</b> free trial</div>
             <div className="dh-pdiv" />
-            <div className="dh-pstars">★★★★★</div>
-            <div className="dh-proof-txt"><b>4.8</b> / 5 avg rating</div>
+            <div className="dh-proof-txt"><b>Profile-based</b> discovery</div>
             <div className="dh-pdiv" />
-            <div className="dh-proof-txt"><b>Verified</b> profiles only</div>
+            <div className="dh-proof-txt"><b>No</b> cold calling</div>
           </div>
         </div>
       </section>
 
       {/* ── STATS ── */}
       <div className="dh-stats">
-  <div className="dh-sc"><div className="dh-sn">100<span>%</span></div><div className="dh-sl">Verified Profiles</div></div>
+  <div className="dh-sc"><div className="dh-sn">7<span>-day</span></div><div className="dh-sl">Free Trial</div></div>
   <div className="dh-sc"><div className="dh-sn">24<span>/7</span></div><div className="dh-sl">Available to Carriers</div></div>
   <div className="dh-sc"><div className="dh-sn">Zero<span>$</span></div><div className="dh-sl">Commission Taken</div></div>
   <div className="dh-sc"><div className="dh-sn">3<span>+</span></div><div className="dh-sl">Equipment Specialties</div></div>
@@ -315,14 +313,14 @@ export default function DispatcherHub() {
             <p className="dh-intro-body">
               Traditional dispatching depends on cold calls, manual outreach, and constant
               negotiation with no structure or accountability. LoadOps AI changes that —
-              creating a transparent ecosystem where dispatchers are selected based on their
-              verified performance, experience, and track record.
+              creating a transparent ecosystem where dispatchers are chosen based on their
+              experience, specialties, and the lanes they work.
             </p>
             <div className="dh-intro-points">
               {[
                 { icon: "🚫", title: "No More Cold Calling", desc: "Carriers find you through your profile. No outreach, no chasing clients." },
-                { icon: "📊", title: "Performance-Based Trust", desc: "Your ratings and history speak louder than any pitch ever could." },
-                { icon: "⚡", title: "Instant Carrier Matching", desc: "AI connects you with carriers whose equipment and lanes match your expertise." },
+                { icon: "📊", title: "Experience-Based Trust", desc: "Your profile shows your experience and specialties, so carriers can judge the fit themselves." },
+                { icon: "⚡", title: "Easy Carrier Discovery", desc: "Carriers can search by specialty, equipment and region to find the dispatcher who fits them." },
               ].map((p, i) => (
                 <div key={i} className="dh-intro-point">
                   <div className="dh-intro-point-icon">{p.icon}</div>
@@ -342,18 +340,16 @@ export default function DispatcherHub() {
               <div>
                 <div className="dh-profile-name">
                   Marcus Reid
-                  <span className="dh-verified">✓ VERIFIED</span>
                 </div>
-                <div className="dh-profile-spec">Dry Van · OTR Specialist · 7 yrs experience</div>
+                <div className="dh-profile-spec">Dry Van · OTR Specialist <span style={{ color: "#6B7A8D" }}>· Sample profile</span></div>
               </div>
             </div>
             <div className="dh-profile-body">
               {[
                 { label: "Specialization", value: "Dry Van, Box Truck" },
                 { label: "Coverage",       value: "Midwest, Southeast" },
-                { label: "Avg RPM",        value: "$2.85 / mile" },
-                { label: "On-Time Rate",   value: "98.4%" },
-                { label: "Carriers Managed", value: "12 active" },
+                { label: "Experience",     value: "OTR, Full Truckload" },
+                { label: "Availability",   value: "Open to new carriers" },
               ].map((r, i) => (
                 <div key={i} className="dh-profile-row">
                   <span className="dh-profile-row-label">{r.label}</span>
@@ -368,10 +364,10 @@ export default function DispatcherHub() {
             </div>
             <div className="dh-profile-rate">
               <div>
-                <div className="dh-profile-rate-num">$350<small>/week</small></div>
-                <div style={{ fontSize: "0.68rem", color: "#6B7A8D", marginTop: 2 }}>Per truck managed</div>
+                <div className="dh-profile-rate-num" style={{ fontSize: "0.95rem" }}>Rates set by each dispatcher</div>
+                <div style={{ fontSize: "0.68rem", color: "#6B7A8D", marginTop: 2 }}>Sample profile for illustration</div>
               </div>
-              <button className="dh-hire-btn">Hire Dispatcher</button>
+              <button className="dh-hire-btn" onClick={() => router.push("/dispatchers")}>View Dispatchers</button>
             </div>
           </div>
         </div>
@@ -382,8 +378,8 @@ export default function DispatcherHub() {
         <div style={{ maxWidth: 1200, margin: "0 auto" }}>
           <div className="dh-centered">
             <div className="dh-eyebrow">How It Works</div>
-            <div className="dh-section-title">From profile to <em>paid in 3 steps</em></div>
-            <div className="dh-section-sub">Everything a dispatcher needs to go from unknown freelancer to in-demand professional.</div>
+            <div className="dh-section-title">From profile to <em>discovered in 3 steps</em></div>
+            <div className="dh-section-sub">Everything a dispatcher needs to present their work professionally and get found by carriers.</div>
           </div>
 
           <div className="dh-steps">
@@ -391,20 +387,20 @@ export default function DispatcherHub() {
               {
                 n: "01", icon: "👤",
                 title: "Create Your Profile",
-                desc: "Build a detailed professional profile — experience, lanes, truck types, past results, and hourly or weekly rates. Your profile is your storefront.",
+                desc: "Build a detailed professional profile — experience, lanes, truck types, and the rates you offer. Your profile is your storefront.",
                 tags: ["Experience", "Lanes", "Equipment", "Rate Card"],
               },
               {
                 n: "02", icon: "🔍",
                 title: "Get Discovered",
-                desc: "Carriers actively searching for dispatchers filter by specialty, location, and rating. Your verified profile surfaces to the right clients automatically.",
-                tags: ["AI Matching", "Carrier Search", "Ratings Filter"],
+                desc: "Carriers actively searching for dispatchers filter by specialty, location, and experience, so your profile reaches the right clients.",
+                tags: ["Carrier Search", "Specialty Filter", "Location Filter"],
               },
               {
                 n: "03", icon: "⚙️",
                 title: "Manage & Grow",
-                desc: "Handle loads, communicate with brokers, and track earnings for multiple carriers through a streamlined dashboard built for professional dispatchers.",
-                tags: ["Multi-Carrier", "Load Access", "Earnings Tracking"],
+                desc: "Find loads, stay in touch with your carriers, and manage more than one carrier from a dashboard built for dispatchers.",
+                tags: ["Multi-Carrier", "Load Access", "Route Planner"],
               },
             ].map((s, i) => (
               <div key={i} className="dh-step">
@@ -433,14 +429,14 @@ export default function DispatcherHub() {
 
         <div className="dh-grid-4">
           {[
-            { icon: "📋", label: "Profile System",      desc: "Showcase your lanes, truck types, experience, and verified results to attract quality clients." },
-            { icon: "🤝", label: "Carrier Matching",     desc: "AI connects you with carriers whose equipment and preferred lanes align with your expertise." },
-            { icon: "📦", label: "Load Access",          desc: "Get access to AI-selected load opportunities across the platform for your carrier clients." },
-            { icon: "⭐", label: "Reputation System",    desc: "Build long-term trust through verified carrier reviews and a transparent ratings history." },
-            { icon: "💼", label: "Multi-Carrier Mgmt",   desc: "Handle multiple carrier accounts from a single dashboard with organized load pipelines." },
-            { icon: "💰", label: "Earnings Tracking",    desc: "Track weekly earnings, commission per carrier, and revenue trends over time." },
+            { icon: "📋", label: "Profile System",      desc: "Showcase your lanes, truck types, experience, and past results to attract quality clients." },
+            { icon: "🤝", label: "Carrier Discovery",    desc: "Carriers search the directory by specialty, equipment and region to find the right dispatcher." },
+            { icon: "📦", label: "Load Access",          desc: "Browse the live load board and get AI load alerts to find opportunities for your carriers." },
+            { icon: "🗺️", label: "Route Planner",        desc: "Plan routes with weather, fuel stops, rest areas and tolls before your carriers roll." },
+            { icon: "💼", label: "Multi-Carrier Mgmt",   desc: "Work with more than one carrier from a single dashboard." },
+            { icon: "⚡", label: "AI Load Alerts",       desc: "Get loads that match your lanes and equipment sent straight to your inbox." },
             { icon: "📅", label: "Availability Status",  desc: "Set your availability so carriers know when you're open to taking on new clients." },
-            { icon: "📈", label: "Performance Analytics",desc: "See your on-time rates, average RPM achieved, and booking speed to improve and grow." },
+            { icon: "🎁", label: "Free 7-Day Trial",     desc: "Try the platform free for a week before you choose a plan." },
           ].map((f, i) => (
             <div key={i} className="dh-feature">
               <div className="dh-feature-icon">{f.icon}</div>
@@ -457,9 +453,9 @@ export default function DispatcherHub() {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 56, alignItems: "flex-start" }}>
             <div>
               <div className="dh-eyebrow green">Dispatcher Network</div>
-              <div className="dh-section-title">Browse verified<br /><em>dispatcher profiles</em></div>
+              <div className="dh-section-title">Browse<br /><em>dispatcher profiles</em></div>
               <div className="dh-section-sub" style={{ marginBottom: 20 }}>
-                Every dispatcher on LoadOps AI has a fully verified profile with real ratings, lane history, and transparent pricing.
+                Dispatchers on LoadOps AI list their experience, specialties and lanes, so you can compare them and choose who to work with.
               </div>
               <div className="dh-filter-pills">
                 <div className="dh-fpill active">All</div>
@@ -477,21 +473,21 @@ export default function DispatcherHub() {
 
             <div className="dh-profiles-grid">
               {[
-                { bg: "#EBF1FD", name: "Marcus Reid",   spec: "Dry Van · OTR · 7 yrs",          tags: ["Midwest", "Southeast", "FTL"], rate: "$350", per: "/week" },
-                { bg: "#E6F7EE", name: "Tanya Brooks",  spec: "Reefer · Temp Control · 5 yrs",   tags: ["Northeast", "Texas"],         rate: "$300", per: "/week" },
-                { bg: "#EDE9FE", name: "James Okafor",  spec: "Flatbed · Oversize · 10 yrs",     tags: ["West Coast", "Heavy Haul"],   rate: "$400", per: "/week" },
-                { bg: "#FEF3C7", name: "Sofia Reyes",   spec: "Box Truck · Last Mile · 4 yrs",   tags: ["Southwest", "Urban"],         rate: "$275", per: "/week" },
+                { bg: "#EBF1FD", name: "Marcus Reid",   spec: "Dry Van · OTR",          tags: ["Midwest", "Southeast", "FTL"] },
+                { bg: "#E6F7EE", name: "Tanya Brooks",  spec: "Reefer · Temp Control",   tags: ["Northeast", "Texas"] },
+                { bg: "#EDE9FE", name: "James Okafor",  spec: "Flatbed · Oversize",     tags: ["West Coast", "Heavy Haul"] },
+                { bg: "#FEF3C7", name: "Sofia Reyes",   spec: "Box Truck · Last Mile",   tags: ["Southwest", "Urban"] },
               ].map((d, i) => (
                 <div key={i} className="dh-dispatcher-card" onClick={() => router.push("/dispatchers")}>
                   <div className="dh-dcard-avatar" style={{ background: d.bg }}>👤</div>
                   <div className="dh-dcard-info">
-                    <div className="dh-dcard-name">{d.name} <span className="dh-verified">✓ VERIFIED</span></div>
+                    <div className="dh-dcard-name">{d.name}</div>
                     <div className="dh-dcard-spec">{d.spec}</div>
                     <div className="dh-dcard-tags">{d.tags.map(t => <span key={t} className="dh-dtag">{t}</span>)}</div>
                   </div>
-                  <div className="dh-dcard-rate">{d.rate}<small>{d.per}</small></div>
                 </div>
               ))}
+              <div className="dh-sample-note">Sample profiles for illustration. See real dispatcher profiles in the directory.</div>
             </div>
           </div>
         </div>
@@ -501,8 +497,8 @@ export default function DispatcherHub() {
       <section className="dh-section">
         <div className="dh-centered">
           <div className="dh-eyebrow blue">Coverage</div>
-          <div className="dh-section-title">Dispatcher network <em>nationwide</em></div>
-          <div className="dh-section-sub">Active dispatchers covering every major lane and region across the US.</div>
+          <div className="dh-section-title">Carriers and dispatchers <em>across the US</em></div>
+          <div className="dh-section-sub">Dispatchers list the regions and lanes they work, so carriers can find help where they run.</div>
         </div>
         <div className="dh-map-wrap">
           <iframe
@@ -521,7 +517,7 @@ export default function DispatcherHub() {
           <div className="dh-centered">
             <div className="dh-eyebrow">Why Dispatchers Choose LoadOps AI</div>
             <div className="dh-section-title">Built for your <em>professional growth</em></div>
-            <div className="dh-section-sub">Stop hustling for clients. Let your verified track record do the work.</div>
+            <div className="dh-section-sub">Stop hustling for clients. Let your professional profile do the work.</div>
           </div>
           <div className="dh-benefits-grid">
             {[
@@ -532,13 +528,13 @@ export default function DispatcherHub() {
               },
               {
                 icon: "⚡", bg: "#E6F7EE", title: "Better Efficiency",
-                desc: "Manage multiple carriers without chaos. Load pipelines, broker communication, and tracking all in one place.",
-                feats: ["Multi-carrier dashboard", "Organized load pipeline", "Digital communications"],
+                desc: "Manage more than one carrier without chaos. Loads, route planning and communication in one place.",
+                feats: ["Multi-carrier dashboard", "Live load board", "Digital communications"],
               },
               {
-                icon: "🏆", bg: "#EBF1FD", title: "Build Your Reputation",
-                desc: "Every load you handle contributes to your verified profile rating. Your track record becomes your competitive advantage.",
-                feats: ["Verified review system", "Performance history", "Trust-based ranking"],
+                icon: "🏆", bg: "#EBF1FD", title: "Showcase Your Experience",
+                desc: "Your profile shows your experience, lanes and specialties, so carriers can judge the fit before they reach out.",
+                feats: ["Experience & lanes", "Equipment specialties", "Availability status"],
               },
             ].map((b, i) => (
               <div key={i} className="dh-benefit">
@@ -560,8 +556,8 @@ export default function DispatcherHub() {
           <h2>Dispatching is Evolving.<br /><em>Are You Ready?</em></h2>
           <p>
             LoadOps AI enables dispatchers to operate like professionals in a connected ecosystem
-            where efficiency, transparency, and trust define success. Join 3,200+ dispatchers
-            already building their future on the platform.
+            where efficiency, transparency, and trust define success. Start your free 7-day
+            trial and build your profile today.
           </p>
           <div className="dh-cta-btns">
             <button className="dh-cta-btn dh-cta-btn-white" onClick={() => router.push("/signup?role=dispatcher")}>
