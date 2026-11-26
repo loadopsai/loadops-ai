@@ -107,9 +107,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div style={{ borderTop: "1px solid #E4E7ED", paddingTop: 20, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
             <span style={{ fontSize: "0.72rem", color: "#6B7A8D" }}>© 2026 LoadOps AI. All rights reserved.</span>
             <div style={{ display: "flex", gap: 8 }}>
-              {["✓ SOC 2", "🔒 SSL", "FMCSA"].map(b => (
-                <span key={b} style={{ fontSize: "0.65rem", fontWeight: 700, padding: "3px 10px", borderRadius: 4, background: "#EFF1F5", color: "#4A5568" }}>{b}</span>
-              ))}
             </div>
           </div>
         </footer>
