@@ -1,591 +1,772 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/app/lib/supabase";
 
-// A single row on the board, whether it came from `loads` or `dispatcher_loads`
-type Row = {
-  key: string;
-  source: "load" | "dispatcher";
+type Load = {
   id: string;
-  title: string;
-  pickup: string;
-  delivery: string;
+  company_name: string;
+  contact: string;
+  email: string;
+  phone: string;
+  pickup_location: string;
+  delivery_location: string;
   equipment: string;
-  loadType: string;
+  load_type?: string;
   weight: string;
-  rate: number;
-  miles: number;
-  pickupDate?: string;
-  deliveryDate?: string;
-  notes?: string;
-  postedBy: string;
-  posterId?: string; // dispatcher user id (for chat)
-  mc?: string;
-  verified?: boolean;
-  createdAt?: string;
+  total_rate: string;
+  mc_number: string;
+  usdot: string;
+  pickup_date: string;
+  delivery_date: string;
+  description: string;
+  status: string;
+  distance?: string;
+  broker_verified?: boolean;
+  broker_id?: string;
+  created_at?: string;
+  source?: "load" | "dispatcher";
+  dispatcher_id?: string;
 };
 
-const EQ_STYLE: Record<string, { bg: string; color: string }> = {
-  "Dry Van": { bg: "#EBF1FD", color: "#1A56DB" },
-  "Reefer": { bg: "#E6F7EE", color: "#12A150" },
-  "Flatbed": { bg: "#FEF3C7", color: "#D97706" },
-  "FlatBed": { bg: "#FEF3C7", color: "#D97706" },
-  "Box Truck": { bg: "#EDE9FE", color: "#7C3AED" },
-  "Sprinter/Cargo Van": { bg: "#FFF7ED", color: "#C2410C" },
-  "Tanker": { bg: "#FFF1F2", color: "#E11D48" },
-  "HotShot": { bg: "#F0FDF4", color: "#166534" },
-  "Power Only": { bg: "#EFF1F5", color: "#4A5568" },
+const equipmentColors: Record<string, { bg: string; color: string }> = {
+  "Dry Van":             { bg: "#EBF1FD", color: "#1A56DB" },
+  "Reefer":              { bg: "#E6F7EE", color: "#12A150" },
+  "Flatbed":             { bg: "#FEF3C7", color: "#D97706" },
+  "FlatBed":             { bg: "#FEF3C7", color: "#D97706" },
+  "Box Truck":           { bg: "#EDE9FE", color: "#7C3AED" },
+  "Sprinter/Cargo Van":  { bg: "#FFF7ED", color: "#C2410C" },
+  "Tanker":              { bg: "#FFF1F2", color: "#E11D48" },
+  "HotShot":             { bg: "#F0FDF4", color: "#166534" },
+  "Step Deck":           { bg: "#FEF3C7", color: "#D97706" },
+  "Power Only":          { bg: "#EFF1F5", color: "#4A5568" },
 };
-
-const cap = (t?: string) =>
-  t ? t.toLowerCase().split(" ").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ") : "";
-
-const fmtDate = (d?: string) => {
-  if (!d) return "TBD";
-  const x = new Date(d);
-  if (isNaN(x.getTime())) return d;
-  return x.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-};
-
-const fmtMoney = (n: number) => (n ? `$${n.toLocaleString()}` : "—");
-const fmtRpm = (rate: number, miles: number) => (rate && miles ? `$${(rate / miles).toFixed(2)}/mi` : "");
 
 export default function PlatformPage() {
-  const router = useRouter();
-
-  const [rows, setRows] = useState<Row[]>([]);
+  const [loads, setLoads] = useState<Load[]>([]);
+  const [filteredLoads, setFilteredLoads] = useState<Load[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const [userId, setUserId] = useState<string | null>(null);
-  const [userEmail, setUserEmail] = useState("");
+  const [selectedLoad, setSelectedLoad] = useState<Load | null>(null);
+  const [savedLoads, setSavedLoads] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
-  const [search, setSearch] = useState("");
-  const [equipment, setEquipment] = useState("All Equipment");
-  const [distance, setDistance] = useState("Any Distance");
-  const [tab, setTab] = useState<"all" | "load" | "dispatcher">("all");
+  const [pickupSearch, setPickupSearch] = useState("");
+  const [pickupDeadhead, setPickupDeadhead] = useState("");
+  const [deliverySearch, setDeliverySearch] = useState("");
+  const [deliveryDeadhead, setDeliveryDeadhead] = useState("");
+  const [equipmentFilter, setEquipmentFilter] = useState("");
+  const [loadType, setLoadType] = useState("");
+  const [rateFilter, setRateFilter] = useState("");
+  const [maxWeight, setMaxWeight] = useState("");
+  const [maxDistance, setMaxDistance] = useState("");
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
 
-  const [selected, setSelected] = useState<Row | null>(null);
-  const [bookedIds, setBookedIds] = useState<string[]>([]);
-  const [booking, setBooking] = useState(false);
-  const [bookError, setBookError] = useState("");
-  const [form, setForm] = useState({ carrier_name: "", mc_number: "", phone: "", message: "" });
-  const [toast, setToast] = useState("");
+  const [bookingForm, setBookingForm] = useState({ carrier_name: "", mc_number: "", phone: "", email: "", truck_type: "", message: "" });
 
-  // ── Fetch loads + dispatcher loads and merge them ──
-  const fetchAll = async () => {
-    const [loadsRes, dLoadsRes] = await Promise.all([
-      supabase.from("loads").select("*").eq("status", "available").order("created_at", { ascending: false }).limit(100),
-      supabase.from("dispatcher_loads").select("*").order("created_at", { ascending: false }).limit(100),
+  const fetchLoads = async () => {
+    setLoading(true);
+
+    const [loadsRes, dRes] = await Promise.all([
+      supabase.from("loads").select("*").eq("status", "available").order("created_at", { ascending: false }),
+      supabase.from("dispatcher_loads").select("*").order("created_at", { ascending: false }),
     ]);
 
-    const merged: Row[] = [];
+    const companyLoads: Load[] = (!loadsRes.error && loadsRes.data ? loadsRes.data : []).map((l: any) => ({ ...l, source: "load" as const }));
 
-    (loadsRes.data || []).forEach((l: any) => {
-      merged.push({
-        key: `load-${l.id}`,
-        source: "load",
-        id: l.id,
-        title: `${cap(l.pickup_location)} → ${cap(l.delivery_location)}`,
-        pickup: cap(l.pickup_location),
-        delivery: cap(l.delivery_location),
-        equipment: l.equipment || "",
-        loadType: l.load_type || "",
-        weight: l.weight || "",
-        rate: Number(l.total_rate || 0),
-        miles: Number(l.distance || 0),
-        pickupDate: l.pickup_date,
-        deliveryDate: l.delivery_date,
-        notes: l.description,
-        postedBy: cap(l.company_name) || "Direct Shipper",
-        mc: l.mc_number,
-        verified: !!l.broker_verified,
-        createdAt: l.created_at,
-      });
-    });
-
-    // Dispatcher names come from their profiles
-    const dRows: any[] = dLoadsRes.data || [];
-    const ids = Array.from(new Set(dRows.map(d => d.dispatcher_id).filter(Boolean)));
+    // Loads posted by dispatchers from their dashboard
+    const dRows: any[] = !dRes.error && dRes.data ? dRes.data : [];
+    const dIds = Array.from(new Set(dRows.map((d) => d.dispatcher_id).filter(Boolean)));
     const names: Record<string, string> = {};
-    if (ids.length > 0) {
-      const { data: profs } = await supabase
-        .from("dispatcher_profiles")
-        .select("user_id, full_name, company_name")
-        .in("user_id", ids);
+    if (dIds.length > 0) {
+      const { data: profs } = await supabase.from("dispatcher_profiles").select("user_id, full_name, company_name").in("user_id", dIds);
       (profs || []).forEach((p: any) => { names[p.user_id] = p.company_name || p.full_name || "Dispatcher"; });
     }
+    const dispatcherLoads: Load[] = dRows.map((d) => ({
+      id: d.id,
+      company_name: names[d.dispatcher_id] || "Dispatcher",
+      contact: "",
+      email: "",
+      phone: "",
+      pickup_location: d.pickup_location || "",
+      delivery_location: d.delivery_location || "",
+      equipment: d.equipment || "",
+      load_type: d.load_type || "",
+      weight: d.weight || "",
+      total_rate: d.rate || "",
+      mc_number: "",
+      usdot: "",
+      pickup_date: d.pickup_date || "",
+      delivery_date: d.delivery_date || "",
+      description: d.notes || "",
+      status: "available",
+      distance: d.miles || "",
+      created_at: d.created_at,
+      source: "dispatcher" as const,
+      dispatcher_id: d.dispatcher_id,
+    }));
 
-    dRows.forEach((d: any) => {
-      merged.push({
-        key: `dispatcher-${d.id}`,
-        source: "dispatcher",
-        id: d.id,
-        title: d.title || `${d.pickup_location} → ${d.delivery_location}`,
-        pickup: d.pickup_location,
-        delivery: d.delivery_location,
-        equipment: d.equipment || "",
-        loadType: d.load_type || "",
-        weight: d.weight || "",
-        rate: Number(d.rate || 0),
-        miles: Number(d.miles || 0),
-        pickupDate: d.pickup_date,
-        deliveryDate: d.delivery_date,
-        notes: d.notes,
-        postedBy: names[d.dispatcher_id] || "Dispatcher",
-        posterId: d.dispatcher_id,
-        createdAt: d.created_at,
-      });
-    });
+    const all = [...companyLoads, ...dispatcherLoads].sort(
+      (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+    );
 
-    merged.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-
-    if (loadsRes.error && dLoadsRes.error) {
-      setLoadError("We couldn't load the board right now. Please refresh in a moment.");
-    } else {
-      setLoadError("");
-    }
-    setRows(merged);
+    if (!(loadsRes.error && dRes.error)) { setLoads(all); setFilteredLoads(all); }
     setLoading(false);
-    return merged;
   };
 
   useEffect(() => {
-    let ch1: any, ch2: any;
-    (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) { setUserId(user.id); setUserEmail(user.email ?? ""); }
-
-      const merged = await fetchAll();
-
-      // Support ?load=<id> and ?booked=<id> links coming from the homepage
-      const params = new URLSearchParams(window.location.search);
-      const loadParam = params.get("load");
-      const bookedParam = params.get("booked");
-      if (loadParam) {
-        const found = merged.find(r => r.id === loadParam);
-        if (found) setSelected(found);
-      }
-      if (bookedParam) {
-        setBookedIds(prev => [...prev, bookedParam]);
-        setToast("Booking request sent");
-      }
-    })();
-
-    ch1 = supabase.channel("platform-loads")
-      .on("postgres_changes", { event: "*", schema: "public", table: "loads" }, () => { fetchAll(); })
-      .subscribe();
-    ch2 = supabase.channel("platform-dispatcher-loads")
-      .on("postgres_changes", { event: "*", schema: "public", table: "dispatcher_loads" }, () => { fetchAll(); })
-      .subscribe();
-
-    return () => {
-      if (ch1) supabase.removeChannel(ch1);
-      if (ch2) supabase.removeChannel(ch2);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    fetchLoads();
+    supabase.auth.getUser().then(({ data: { user } }) => { if (user) setCurrentUserId(user.id); });
   }, []);
 
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(""), 3200);
-    return () => clearTimeout(t);
-  }, [toast]);
+    let filtered = [...loads];
+    if (pickupSearch)   filtered = filtered.filter((l) => l.pickup_location?.toLowerCase().includes(pickupSearch.toLowerCase()));
+    if (deliverySearch) filtered = filtered.filter((l) => l.delivery_location?.toLowerCase().includes(deliverySearch.toLowerCase()));
+    if (equipmentFilter) filtered = filtered.filter((l) => l.equipment === equipmentFilter);
+    if (loadType)  filtered = filtered.filter((l) => l.load_type === loadType);
+    if (rateFilter) filtered = filtered.filter((l) => Number(l.total_rate) >= Number(rateFilter));
+    if (maxWeight)  filtered = filtered.filter((l) => Number(l.weight) <= Number(maxWeight));
+    if (maxDistance) filtered = filtered.filter((l) => Number(l.distance || 0) <= Number(maxDistance));
+    if (verifiedOnly) filtered = filtered.filter((l) => l.broker_verified);
+    setFilteredLoads(filtered);
+  }, [pickupSearch, deliverySearch, equipmentFilter, loadType, rateFilter, maxWeight, maxDistance, verifiedOnly, loads]);
 
-  const counts = useMemo(() => ({
-    all: rows.length,
-    load: rows.filter(r => r.source === "load").length,
-    dispatcher: rows.filter(r => r.source === "dispatcher").length,
-  }), [rows]);
-
-  const filtered = rows.filter(r => {
-    const q = search.toLowerCase();
-    const matchesSearch = !q ||
-      r.pickup.toLowerCase().includes(q) ||
-      r.delivery.toLowerCase().includes(q) ||
-      r.postedBy.toLowerCase().includes(q) ||
-      r.title.toLowerCase().includes(q);
-    const matchesEq = equipment === "All Equipment" || r.equipment === equipment;
-    const matchesDist =
-      distance === "Any Distance" ||
-      (distance === "Under 500mi" && r.miles > 0 && r.miles < 500) ||
-      (distance === "500–1000mi" && r.miles >= 500 && r.miles <= 1000) ||
-      (distance === "1000mi+" && r.miles > 1000);
-    const matchesTab = tab === "all" || r.source === tab;
-    return matchesSearch && matchesEq && matchesDist && matchesTab;
-  });
-
-  const openRow = (r: Row) => {
-    setSelected(r);
-    setBookError("");
-    setForm(f => ({ ...f, carrier_name: f.carrier_name || userEmail }));
+  const toggleSaveLoad = (loadId: string) => {
+    setSavedLoads(prev => prev.includes(loadId) ? prev.filter(id => id !== loadId) : [...prev, loadId]);
   };
 
-  const contactDispatcher = (r: Row) => {
-    if (!userId) { router.push("/signup?role=carrier&redirect=loadboard"); return; }
-    router.push(`/chat?receiver=${r.posterId}`);
-  };
+  // Submits a PENDING booking request for the broker to approve/decline — it no
+  // longer marks the load as booked directly. The broker gets notified by email
+  // and sees this request on their dashboard under "Booking Requests".
+  const handleBookLoad = async () => {
+    if (!selectedLoad) return;
+    const { carrier_name, mc_number, phone, email, truck_type, message } = bookingForm;
+    if (!carrier_name || !mc_number || !phone || !email) { alert("Fill all required fields"); return; }
 
-  const submitBooking = async (r: Row) => {
-    if (booking) return;
-    setBookError("");
-    if (!userId) { router.push("/signup?role=carrier&redirect=loadboard"); return; }
-    if (!form.carrier_name.trim() || !form.phone.trim()) {
-      setBookError("Please add your name and phone number.");
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { alert("Please log in first."); return; }
+
+    if (!selectedLoad.broker_id) {
+      alert("This load can't be booked right now.");
       return;
     }
-    setBooking(true);
-    const { error } = await supabase.from("load_bookings").insert([{
-      load_id: r.id,
-      carrier_name: form.carrier_name.trim(),
-      mc_number: form.mc_number.trim(),
-      phone: form.phone.trim(),
-      email: userEmail,
-      truck_type: r.equipment,
-      message: form.message.trim(),
+
+    setSubmitting(true);
+
+    const { error } = await supabase.from("booking_requests").insert([{
+      load_id: selectedLoad.id,
+      broker_id: selectedLoad.broker_id,
+      carrier_id: user.id,
+      carrier_name,
+      carrier_contact: carrier_name,
+      carrier_phone: phone,
+      carrier_email: email,
+      carrier_mc: mc_number,
+      note: [truck_type ? `Truck: ${truck_type}` : "", message || ""].filter(Boolean).join(" — "),
+      pickup_location: selectedLoad.pickup_location,
+      delivery_location: selectedLoad.delivery_location,
+      equipment: selectedLoad.equipment,
+      total_rate: selectedLoad.total_rate,
+      pickup_date: selectedLoad.pickup_date,
       status: "pending",
     }]);
-    setBooking(false);
+
     if (error) {
-      setBookError("Couldn't send your request. Please try again.");
+      setSubmitting(false);
+      alert(error.message);
       return;
     }
-    setBookedIds(prev => [...prev, r.id]);
-    setSelected(null);
-    setToast(`Booking request sent · ${r.pickup} → ${r.delivery}`);
+
+    // best-effort email to the broker — the request is already saved either way
+    if (selectedLoad.email) {
+      fetch("/api/notify-booking-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brokerEmail: selectedLoad.email,
+          brokerContact: selectedLoad.contact,
+          pickupLocation: selectedLoad.pickup_location,
+          deliveryLocation: selectedLoad.delivery_location,
+          totalRate: selectedLoad.total_rate,
+          equipment: selectedLoad.equipment,
+          pickupDate: selectedLoad.pickup_date,
+          carrierName: carrier_name,
+          carrierContact: carrier_name,
+          carrierPhone: phone,
+          carrierEmail: email,
+          carrierMc: mc_number,
+          note: message,
+        }),
+      }).catch((err) => console.error("notify-booking-request failed:", err));
+    }
+
+    setSubmitting(false);
+    alert("Booking request submitted! The poster has been notified and will approve or decline it.");
+    setSelectedLoad(null);
+    setBookingForm({ carrier_name: "", mc_number: "", phone: "", email: "", truck_type: "", message: "" });
   };
 
-  const RowActions = ({ r }: { r: Row }) => {
-    const booked = bookedIds.includes(r.id);
-    if (r.source === "dispatcher") {
-      if (r.posterId && r.posterId === userId) return <span className="pf-own">Your load</span>;
-      return (
-        <button className="pf-btn pf-btn-purple" onClick={(e) => { e.stopPropagation(); contactDispatcher(r); }}>
-          Contact Dispatcher
-        </button>
-      );
-    }
-    return (
-      <button
-        className={`pf-btn ${booked ? "pf-btn-booked" : "pf-btn-blue"}`}
-        disabled={booked}
-        onClick={(e) => { e.stopPropagation(); openRow(r); }}
-      >
-        {booked ? "✓ Requested" : "Book Now"}
-      </button>
-    );
+  const handleAiAlerts = () => alert("AI Load Alerts Activated! Carriers will receive AI matched loads by email.");
+  const router = useRouter();
+  const handleAiEmail  = () => alert("AI Email Matching System Activated!");
+
+  const contactDispatcher = async (dispatcherId?: string) => {
+    if (!dispatcherId) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { router.push("/signup?role=carrier&redirect=loadboard"); return; }
+    router.push(`/chat?receiver=${dispatcherId}`);
   };
+
+  const cap = (text: string) => {
+    if (!text) return "";
+    return text.toLowerCase().split(" ").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  };
+
+  const resetFilters = () => {
+    setPickupSearch(""); setPickupDeadhead(""); setDeliverySearch(""); setDeliveryDeadhead("");
+    setEquipmentFilter(""); setLoadType(""); setRateFilter(""); setMaxWeight(""); setMaxDistance(""); setVerifiedOnly(false);
+  };
+
+  const activeFilters = [pickupSearch, deliverySearch, equipmentFilter, loadType, rateFilter, maxWeight, maxDistance, verifiedOnly ? "verified" : ""].filter(Boolean).length;
 
   return (
-    <main style={{ minHeight: "100vh", background: "#FFFFFF", color: "#0F1520", fontFamily: "'Plus Jakarta Sans', sans-serif", overflowX: "hidden" }}>
+    <main style={{ minHeight: "100vh", background: "#F7F8FA", fontFamily: "'Plus Jakarta Sans', sans-serif", color: "#0F1520" }}>
+
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Instrument+Serif:ital@0;1&display=swap');
+
         :root {
-          --white:#FFFFFF; --bg:#F7F8FA; --bg2:#EFF1F5; --border:#E4E7ED; --border2:#D0D5E0;
-          --txt:#0F1520; --txt2:#3D4A5C; --txt3:#4A5568; --txt4:#6B7A8D;
-          --blue:#1A56DB; --blue-h:#1446C0; --blue-l:#EBF1FD; --blue-m:#C7D9FA;
-          --green:#12A150; --green-l:#E6F7EE; --green-m:#A7F3C8;
-          --amber:#D97706; --amber-l:#FEF3C7;
-          --purple:#7C3AED; --purple-l:#EDE9FE; --purple-m:#C4B5FD;
-          --red:#DC2626; --red-l:#FEF2F2;
+          --white:    #FFFFFF;
+          --bg:       #F7F8FA;
+          --bg2:      #EFF1F5;
+          --border:   #E4E7ED;
+          --border2:  #D0D5E0;
+          --txt:      #0F1520;
+          --txt2:     #3D4A5C;
+          --txt3:     #4A5568;
+          --txt4:     #6B7A8D;
+          --blue:     #1A56DB;
+          --blue-h:   #1446C0;
+          --blue-l:   #EBF1FD;
+          --blue-m:   #C7D9FA;
+          --green:    #12A150;
+          --green-l:  #E6F7EE;
+          --green-m:  #A7F3C8;
+          --amber:    #D97706;
+          --amber-l:  #FEF3C7;
+          --purple:   #7C3AED;
+          --purple-l: #EDE9FE;
+          --purple-m: #C4B5FD;
+          --red:      #DC2626;
+          --red-l:    #FEF2F2;
         }
+
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        @keyframes fadeUp { from { opacity:0; transform:translateY(14px);} to { opacity:1; transform:none;} }
-        @keyframes pulse { 0%,100% { box-shadow:0 0 0 3px #E6F7EE;} 50% { box-shadow:0 0 0 6px #E6F7EE;} }
-        @keyframes spin { to { transform: rotate(360deg);} }
-        @keyframes toastIn { from { opacity:0; transform:translateY(16px) translateX(-50%);} to { opacity:1; transform:translateY(0) translateX(-50%);} }
 
-        .pf-hero { padding: 64px 5% 44px; text-align: center; position: relative; overflow: hidden; background: var(--white); }
-        .pf-hero::before { content:''; position:absolute; inset:0; pointer-events:none; background: radial-gradient(ellipse 90% 60% at 50% -5%, rgba(26,86,219,0.07) 0%, transparent 60%), radial-gradient(ellipse 40% 30% at 95% 80%, rgba(124,58,237,0.05) 0%, transparent 55%); }
-        .pf-hero-inner { position: relative; z-index: 1; }
-        .pf-badge { display:inline-flex; align-items:center; gap:7px; background:var(--blue-l); border:1px solid var(--blue-m); color:var(--blue); border-radius:20px; font-size:.7rem; font-weight:700; letter-spacing:.06em; padding:5px 14px; margin-bottom:22px; text-transform:uppercase; animation: fadeUp .5s ease both; }
-        .pf-dot { width:7px; height:7px; border-radius:50%; background:var(--green); animation:pulse 2s infinite; display:inline-block; }
-        .pf-hero h1 { font-size: clamp(2rem,5vw,3.2rem); font-weight:800; letter-spacing:-.045em; line-height:1.06; margin-bottom:16px; animation: fadeUp .5s .1s ease both; }
-        .pf-hero h1 em { font-family:'Instrument Serif',serif; font-style:italic; font-weight:400; color:var(--blue); }
-        .pf-sub { font-size:.95rem; color:var(--txt3); max-width:560px; margin:0 auto; line-height:1.7; animation: fadeUp .5s .2s ease both; }
-
-        .pf-features { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; padding: 0 5% 48px; max-width: 1200px; margin: 0 auto; }
-        .pf-feature { background:var(--white); border:1px solid var(--border); border-radius:16px; padding:22px; }
-        .pf-feature-icon { width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:1.1rem; margin-bottom:12px; }
-        .pf-feature-title { font-size:.9rem; font-weight:800; margin-bottom:6px; letter-spacing:-.02em; }
-        .pf-feature-desc { font-size:.78rem; color:var(--txt3); line-height:1.6; }
-        .pf-feature-link { margin-top:10px; background:none; border:none; padding:0; font-size:.76rem; font-weight:700; color:var(--blue); cursor:pointer; font-family:inherit; }
-
-        .pf-board { padding: 56px 5% 80px; background: var(--bg); border-top: 1px solid var(--border); }
-        .pf-board-inner { max-width: 1200px; margin: 0 auto; }
-        .pf-eyebrow { display:flex; align-items:center; gap:8px; font-size:.7rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--blue); margin-bottom:10px; }
-        .pf-eyebrow::before { content:''; width:20px; height:2px; background:var(--blue); border-radius:1px; }
-        .pf-title { font-size: clamp(1.4rem,3vw,2rem); font-weight:800; letter-spacing:-.04em; margin-bottom:6px; }
-        .pf-title em { font-family:'Instrument Serif',serif; font-style:italic; font-weight:400; color:var(--blue); }
-        .pf-title-sub { font-size:.84rem; color:var(--txt3); margin-bottom:22px; }
-
-        .pf-tabs { display:flex; gap:4px; background:var(--white); border:1px solid var(--border); border-radius:12px; padding:4px; width:fit-content; margin-bottom:16px; max-width:100%; overflow-x:auto; }
-        .pf-tab { padding:8px 16px; border-radius:9px; font-size:.78rem; font-weight:700; cursor:pointer; font-family:inherit; border:none; background:transparent; color:var(--txt3); display:flex; align-items:center; gap:6px; white-space:nowrap; }
-        .pf-tab.active { background:var(--blue); color:#fff; }
-        .pf-tab-n { font-size:.6rem; font-weight:800; padding:1px 6px; border-radius:8px; background:rgba(0,0,0,.08); }
-        .pf-tab.active .pf-tab-n { background:rgba(255,255,255,.25); }
-
-        .pf-toolbar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; align-items:center; }
-        .pf-search { flex:1; min-width:200px; background:var(--white); border:1px solid var(--border2); border-radius:9px; padding:10px 14px; font-size:.8rem; font-family:inherit; outline:none; color:var(--txt); }
-        .pf-search:focus { border-color:var(--blue); box-shadow:0 0 0 3px var(--blue-l); }
-        .pf-select { padding:9px 14px; border-radius:9px; background:var(--white); border:1px solid var(--border2); font-size:.78rem; font-weight:500; color:var(--txt2); font-family:inherit; cursor:pointer; }
-        .pf-live { display:flex; align-items:center; gap:6px; font-size:.72rem; color:var(--txt3); margin-left:auto; }
-
-        .pf-list { display:flex; flex-direction:column; gap:10px; }
-        .pf-card { background:var(--white); border:1px solid var(--border); border-radius:14px; padding:16px 20px; display:grid; grid-template-columns: 2.2fr 1fr 1fr 1fr auto; gap:14px; align-items:center; cursor:pointer; transition: box-shadow .18s, border-color .18s; }
-        .pf-card:hover { box-shadow:0 6px 24px rgba(0,0,0,.07); border-color:var(--border2); }
-        .pf-card.dispatcher { border-left:3px solid var(--purple); }
-        .pf-route { font-size:.88rem; font-weight:800; letter-spacing:-.02em; margin-bottom:3px; }
-        .pf-route-sub { font-size:.7rem; color:var(--txt4); }
-        .pf-poster { display:flex; align-items:center; gap:6px; font-size:.72rem; color:var(--txt3); margin-top:6px; flex-wrap:wrap; }
-        .pf-tag { font-size:.58rem; font-weight:800; padding:2px 7px; border-radius:4px; text-transform:uppercase; letter-spacing:.05em; }
-        .pf-tag.disp { background:var(--purple-l); color:var(--purple); }
-        .pf-tag.ver { background:var(--green-l); color:var(--green); }
-        .pf-lbl { font-size:.58rem; font-weight:700; color:var(--txt4); text-transform:uppercase; letter-spacing:.07em; margin-bottom:3px; }
-        .pf-val { font-size:.78rem; font-weight:600; color:var(--txt2); }
-        .pf-eq { display:inline-block; font-size:.63rem; font-weight:700; padding:2px 7px; border-radius:4px; text-transform:uppercase; letter-spacing:.04em; }
-        .pf-rate { font-size:1rem; font-weight:800; letter-spacing:-.03em; }
-        .pf-rpm { font-size:.65rem; color:var(--txt4); }
-        .pf-btn { padding:9px 16px; border-radius:9px; font-size:.74rem; font-weight:700; border:none; cursor:pointer; font-family:inherit; white-space:nowrap; transition:all .15s; }
-        .pf-btn-blue { background:var(--blue); color:#fff; }
-        .pf-btn-blue:hover { background:var(--blue-h); }
-        .pf-btn-purple { background:var(--purple); color:#fff; }
-        .pf-btn-purple:hover { background:#6D28D9; }
-        .pf-btn-booked { background:var(--green-l); color:var(--green); border:1.5px solid var(--green-m); cursor:default; }
-        .pf-btn:disabled { opacity:.7; }
-        .pf-own { font-size:.72rem; font-weight:700; color:var(--txt4); }
-
-        .pf-empty { text-align:center; padding:56px 20px; background:var(--white); border:1px solid var(--border); border-radius:14px; color:var(--txt3); font-size:.85rem; }
-        .pf-empty b { display:block; color:var(--txt); font-size:.95rem; margin-bottom:6px; }
-        .pf-spinner { width:28px; height:28px; border:2.5px solid var(--border); border-top-color:var(--blue); border-radius:50%; animation:spin .75s linear infinite; margin:0 auto 12px; }
-        .pf-error { background:var(--red-l); border:1px solid #FEE2E2; color:var(--red); border-radius:10px; padding:12px 16px; font-size:.8rem; font-weight:600; margin-bottom:14px; }
-
-        .pf-overlay { position:fixed; inset:0; background:rgba(15,21,32,.5); z-index:200; display:flex; align-items:center; justify-content:center; padding:16px; }
-        .pf-modal { background:var(--white); border-radius:18px; width:100%; max-width:560px; max-height:92vh; overflow-y:auto; box-shadow:0 24px 80px rgba(0,0,0,.25); }
-        .pf-modal-head { padding:22px 24px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
-        .pf-modal-title { font-size:1.05rem; font-weight:800; letter-spacing:-.02em; margin-bottom:4px; }
-        .pf-close { background:var(--bg2); border:none; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:.9rem; color:var(--txt3); flex-shrink:0; }
-        .pf-modal-body { padding:18px 24px 24px; }
-        .pf-detail-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:16px; }
-        .pf-notes { font-size:.8rem; color:var(--txt3); line-height:1.65; margin-bottom:16px; }
-        .pf-field { margin-bottom:12px; }
-        .pf-input { width:100%; padding:10px 13px; border-radius:9px; background:var(--bg); border:1.5px solid var(--border2); font-size:.82rem; font-family:inherit; outline:none; color:var(--txt); }
-        .pf-input:focus { border-color:var(--blue); background:var(--white); box-shadow:0 0 0 3px var(--blue-l); }
-        .pf-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-        .pf-modal-error { background:var(--red-l); color:var(--red); border-radius:8px; padding:9px 12px; font-size:.76rem; font-weight:600; margin-bottom:12px; }
-
-        .pf-toast { position:fixed; bottom:28px; left:50%; background:var(--txt); color:#fff; padding:12px 22px; border-radius:10px; font-size:.8rem; font-weight:600; box-shadow:0 8px 32px rgba(0,0,0,.25); z-index:9999; animation:toastIn .25s ease both; }
-
-        @media (max-width: 900px) {
-          .pf-features { grid-template-columns:1fr; }
-          .pf-card { grid-template-columns: 1fr 1fr; }
-          .pf-card > div:first-child { grid-column: 1 / -1; }
-          .pf-card > div:last-child { grid-column: 1 / -1; }
-          .pf-card .pf-btn { width:100%; }
+        @keyframes pulse {
+          0%, 100% { box-shadow: 0 0 0 3px #E6F7EE; }
+          50%       { box-shadow: 0 0 0 6px #E6F7EE; }
         }
-        @media (max-width: 600px) {
-          .pf-detail-grid { grid-template-columns: 1fr 1fr; }
-          .pf-grid2 { grid-template-columns: 1fr; }
+        @keyframes fadeUp {
+          from { opacity: 0; transform: translateY(10px); }
+          to   { opacity: 1; transform: none; }
+        }
+        @keyframes radarPing {
+          0%   { transform: scale(1); opacity: 1; }
+          100% { transform: scale(2.2); opacity: 0; }
+        }
+
+        /* ── PAGE WRAPPER ── */
+        .plt-page { padding: 32px 5%; max-width: 1300px; margin: 0 auto; }
+
+        /* ── PAGE HEADER ── */
+        .plt-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 28px; flex-wrap: wrap; }
+        .plt-header-left {}
+        .plt-eyebrow { display: flex; align-items: center; gap: 7px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue); margin-bottom: 8px; }
+        .plt-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; display: inline-block; }
+        .plt-title { font-size: clamp(1.6rem, 3.5vw, 2.4rem); font-weight: 800; letter-spacing: -0.045em; color: var(--txt); line-height: 1.06; font-family: 'Plus Jakarta Sans', sans-serif; }
+        .plt-title em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; color: var(--blue); }
+        .plt-sub { font-size: 0.84rem; color: var(--txt3); margin-top: 6px; font-weight: 400; }
+
+        .plt-stats-row { display: flex; gap: 12px; flex-wrap: wrap; }
+        .plt-stat { background: var(--white); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; min-width: 140px; }
+        .plt-stat-n { font-size: 1.5rem; font-weight: 800; color: var(--txt); letter-spacing: -0.04em; line-height: 1; font-family: 'Plus Jakarta Sans', sans-serif; }
+        .plt-stat-n.blue   { color: var(--blue); }
+        .plt-stat-n.green  { color: var(--green); }
+        .plt-stat-n.purple { color: var(--purple); }
+        .plt-stat-l { font-size: 0.65rem; color: var(--txt3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; margin-top: 4px; }
+
+        /* ── AI SECTION ── */
+        .plt-ai {
+          background: linear-gradient(135deg, var(--blue-l) 0%, var(--purple-l) 100%);
+          border: 1px solid var(--blue-m);
+          border-radius: 16px; padding: 22px 24px;
+          display: flex; align-items: center; justify-content: space-between;
+          gap: 20px; flex-wrap: wrap; margin-bottom: 24px;
+        }
+        .plt-ai-left {}
+        .plt-ai-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.62rem; font-weight: 800; color: var(--blue); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+        .plt-ai-title { font-size: 0.95rem; font-weight: 800; color: var(--txt); margin-bottom: 4px; letter-spacing: -0.02em; }
+        .plt-ai-desc  { font-size: 0.78rem; color: var(--txt3); max-width: 500px; line-height: 1.6; font-weight: 400; }
+        .plt-ai-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+        .plt-ai-btn-primary { padding: 9px 18px; border-radius: 9px; background: var(--blue); color: #fff; font-size: 0.78rem; font-weight: 700; border: none; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.15s; }
+        .plt-ai-btn-primary:hover { background: var(--blue-h); transform: translateY(-1px); }
+        .plt-ai-btn-ghost { padding: 9px 18px; border-radius: 9px; background: var(--white); color: var(--txt2); font-size: 0.78rem; font-weight: 700; border: 1.5px solid var(--border2); cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.15s; }
+        .plt-ai-btn-ghost:hover { border-color: var(--blue-m); color: var(--blue); }
+        .plt-ai-btn-purple { padding: 9px 18px; border-radius: 9px; background: var(--purple-l); color: var(--purple); font-size: 0.78rem; font-weight: 700; border: 1.5px solid var(--purple-m); cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.15s; }
+        .plt-ai-btn-purple:hover { background: var(--purple); color: #fff; }
+
+        /* ── FILTERS ── */
+        .plt-filters { background: var(--white); border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px; margin-bottom: 24px; }
+        .plt-filter-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+        .plt-filter-title { font-size: 0.82rem; font-weight: 800; color: var(--txt); display: flex; align-items: center; gap: 8px; }
+        .plt-filter-count { font-size: 0.62rem; font-weight: 800; padding: 2px 8px; border-radius: 10px; background: var(--blue); color: #fff; }
+        .plt-reset-btn { font-size: 0.72rem; font-weight: 600; color: var(--txt3); background: none; border: none; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: color 0.15s; }
+        .plt-reset-btn:hover { color: var(--red); }
+
+        .plt-filter-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+        .plt-filter-group { display: flex; flex-direction: column; gap: 6px; }
+        .plt-filter-label { font-size: 0.62rem; font-weight: 700; color: var(--txt4); text-transform: uppercase; letter-spacing: 0.07em; }
+        .plt-input {
+          width: 100%; padding: 9px 12px; border-radius: 9px;
+          background: var(--bg); border: 1.5px solid var(--border2);
+          color: var(--txt); font-size: 0.8rem; font-family: 'Plus Jakarta Sans', sans-serif;
+          outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .plt-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-l); background: var(--white); }
+        .plt-input::placeholder { color: var(--txt4); }
+
+        .plt-minimap { width: 100%; height: 100px; border-radius: 8px; border: 1px solid var(--border); margin-top: 6px; }
+
+        .plt-verified-row { display: flex; align-items: center; gap: 9px; padding-top: 6px; }
+        .plt-checkbox { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--border2); background: var(--bg); cursor: pointer; appearance: none; outline: none; transition: all 0.15s; flex-shrink: 0; }
+        .plt-checkbox:checked { background: var(--green); border-color: var(--green); }
+        .plt-verified-label { font-size: 0.78rem; color: var(--txt2); font-weight: 600; cursor: pointer; }
+
+        /* ── RESULTS HEADER ── */
+        .plt-results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 10px; }
+        .plt-results-title { font-size: 0.86rem; font-weight: 800; color: var(--txt); }
+        .plt-results-count { font-size: 0.7rem; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: var(--blue-l); color: var(--blue); }
+        .plt-results-live { display: flex; align-items: center; gap: 5px; font-size: 0.68rem; color: var(--txt3); font-weight: 600; }
+        .plt-ldot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; display: inline-block; }
+
+        /* ── LOAD CARD ── */
+        .plt-load-card { background: var(--white); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; margin-bottom: 14px; transition: box-shadow 0.2s; animation: fadeUp 0.4s ease both; }
+        .plt-load-card:hover { box-shadow: 0 8px 32px rgba(0,0,0,0.08); }
+        .plt-load-card.ai-match { border-left: 3px solid var(--blue); background: linear-gradient(90deg, rgba(26,86,219,0.025) 0%, var(--white) 30%); }
+
+        .plt-load-top { padding: 18px 22px 14px; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .plt-load-name { font-size: 1.05rem; font-weight: 800; color: var(--txt); letter-spacing: -0.02em; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .plt-verified-badge { font-size: 0.58rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; background: var(--green-l); color: var(--green); }
+        .plt-ai-badge-pill { font-size: 0.58rem; font-weight: 800; padding: 2px 7px; border-radius: 4px; background: var(--purple-l); color: var(--purple); }
+        .plt-load-route { font-size: 0.84rem; color: var(--txt3); display: flex; align-items: center; gap: 6px; font-weight: 400; }
+        .plt-load-arrow { color: var(--txt4); }
+        .plt-rate { font-size: 1.2rem; font-weight: 800; color: var(--green); letter-spacing: -0.03em; white-space: nowrap; }
+        .plt-rate small { display: block; font-size: 0.65rem; font-weight: 400; color: var(--txt4); text-align: right; margin-top: 1px; }
+
+        .plt-load-meta { display: grid; grid-template-columns: repeat(5, 1fr); padding: 12px 22px; background: var(--bg); border-bottom: 1px solid var(--border); gap: 12px; }
+        .plt-meta-item {}
+        .plt-meta-label { font-size: 0.6rem; font-weight: 700; color: var(--txt4); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 3px; }
+        .plt-meta-value { font-size: 0.78rem; font-weight: 600; color: var(--txt2); }
+        .plt-eq-tag { display: inline-block; font-size: 0.63rem; font-weight: 700; padding: 2px 7px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+
+        .plt-load-body { display: grid; grid-template-columns: 1fr 240px; gap: 0; }
+        .plt-load-body-left { display: flex; flex-direction: column; }
+        .plt-load-bottom { padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; flex: 1; }
+        .plt-load-desc { font-size: 0.76rem; color: var(--txt3); line-height: 1.55; flex: 1; font-weight: 400; }
+        .plt-load-desc b { color: var(--txt2); font-weight: 600; }
+        .plt-load-actions { display: flex; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+        .plt-load-map { width: 240px; flex-shrink: 0; border-left: 1px solid var(--border); overflow: hidden; }
+        .plt-load-map iframe { width: 100%; height: 100%; min-height: 120px; display: block; border: none; }
+        .plt-load-map-label { padding: 6px 10px; background: var(--bg); border-top: 1px solid var(--border); font-size: 0.6rem; font-weight: 700; color: var(--txt4); text-transform: uppercase; letter-spacing: 0.06em; display: flex; align-items: center; gap: 4px; }
+        @media (max-width: 800px) { .plt-load-body { grid-template-columns: 1fr; } .plt-load-map { width: 100%; border-left: none; border-top: 1px solid var(--border); } .plt-load-map iframe { min-height: 160px; } }
+
+        .plt-btn { padding: 8px 18px; border-radius: 8px; font-size: 0.75rem; font-weight: 700; border: none; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.15s; }
+        .plt-btn-primary { background: var(--blue); color: #fff; }
+        .plt-btn-primary:hover { background: var(--blue-h); transform: translateY(-1px); }
+        .plt-btn-save { background: var(--white); color: var(--txt2); border: 1.5px solid var(--border2); }
+        .plt-btn-save:hover { border-color: var(--amber); color: var(--amber); }
+        .plt-btn-save.saved { background: var(--amber-l); color: var(--amber); border-color: #FDE68A; }
+        .plt-btn-call { background: var(--green-l); color: var(--green); border: 1.5px solid var(--green-m); text-decoration: none; display: inline-flex; align-items: center; }
+        .plt-btn-call:hover { background: var(--green); color: #fff; }
+
+        /* MAP IN CARD */
+        .plt-card-map { width: 100%; height: 180px; border-radius: 10px; border: 1px solid var(--border); display: block; }
+
+        /* ── LOADING / EMPTY ── */
+        .plt-loading { text-align: center; padding: 80px 20px; }
+        .plt-spinner { width: 38px; height: 38px; border: 3px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 14px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .plt-loading-txt { font-size: 0.84rem; color: var(--txt3); font-weight: 500; }
+        .plt-empty { text-align: center; padding: 80px 20px; background: var(--white); border: 1px solid var(--border); border-radius: 16px; }
+        .plt-empty-icon { font-size: 2.5rem; margin-bottom: 12px; }
+        .plt-empty-title { font-size: 0.95rem; font-weight: 700; color: var(--txt); margin-bottom: 6px; }
+        .plt-empty-sub { font-size: 0.8rem; color: var(--txt3); }
+
+        /* ── MODAL ── */
+        .plt-modal-overlay { position: fixed; inset: 0; background: rgba(15,21,32,0.55); backdrop-filter: blur(6px); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .plt-modal { background: var(--white); border: 1px solid var(--border); border-radius: 20px; padding: 32px; width: 100%; max-width: 560px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); max-height: 90vh; overflow-y: auto; }
+        .plt-modal-header { margin-bottom: 22px; }
+        .plt-modal-eyebrow { font-size: 0.65rem; font-weight: 800; color: var(--blue); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 6px; }
+        .plt-modal-title { font-size: 1.15rem; font-weight: 800; color: var(--txt); letter-spacing: -0.03em; margin-bottom: 4px; }
+        .plt-modal-route { font-size: 0.82rem; color: var(--txt3); font-weight: 400; }
+        .plt-modal-divider { height: 1px; background: var(--border); margin: 18px 0; }
+        .plt-modal-fields { display: flex; flex-direction: column; gap: 12px; }
+        .plt-modal-label { display: block; font-size: 0.68rem; font-weight: 700; color: var(--txt2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px; }
+        .plt-modal-input { width: 100%; padding: 10px 14px; border-radius: 10px; background: var(--bg); border: 1.5px solid var(--border2); color: var(--txt); font-size: 0.83rem; font-family: 'Plus Jakarta Sans', sans-serif; outline: none; transition: border-color 0.15s, box-shadow 0.15s; }
+        .plt-modal-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-l); }
+        .plt-modal-input::placeholder { color: var(--txt4); }
+        .plt-modal-actions { display: flex; gap: 10px; margin-top: 22px; }
+        .plt-modal-submit { flex: 1; padding: 12px; border-radius: 10px; background: var(--blue); color: #fff; font-size: 0.84rem; font-weight: 700; border: none; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.15s; }
+        .plt-modal-submit:hover { background: var(--blue-h); transform: translateY(-1px); }
+        .plt-modal-submit:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .plt-modal-cancel { padding: 12px 20px; border-radius: 10px; background: var(--red-l); color: var(--red); font-size: 0.84rem; font-weight: 700; border: 1.5px solid #FEE2E2; cursor: pointer; font-family: 'Plus Jakarta Sans', sans-serif; transition: all 0.15s; }
+        .plt-modal-cancel:hover { background: #FEE2E2; }
+        .plt-modal-hint { font-size: 0.72rem; color: var(--txt4); margin-top: 14px; line-height: 1.5; }
+
+        /* RESPONSIVE */
+        @media (max-width: 1000px) {
+          .plt-filter-grid { grid-template-columns: 1fr 1fr; }
+          .plt-load-meta { grid-template-columns: repeat(3, 1fr); }
+        }
+        @media (max-width: 700px) {
+          .plt-filter-grid { grid-template-columns: 1fr; }
+          .plt-page { padding: 20px 4%; }
+          .plt-load-meta { grid-template-columns: repeat(2, 1fr); }
+          .plt-stats-row { flex-direction: row; }
         }
       `}</style>
 
-      {toast && <div className="pf-toast">✅ {toast}</div>}
+      <div className="plt-page">
 
-      {/* ── HERO ── */}
-      <section className="pf-hero">
-        <div className="pf-hero-inner">
-          <div className="pf-badge"><span className="pf-dot" />Explore the Platform</div>
-          <h1>Find loads. Find dispatchers.<br /><em>Move freight.</em></h1>
-          <p className="pf-sub">
-            Browse live loads posted on LoadOps AI, including load opportunities shared directly by dispatchers, and connect without the phone tag.
-          </p>
-        </div>
-      </section>
-
-      {/* ── THREE MAIN FEATURES ── */}
-      <section className="pf-features">
-        <div className="pf-feature">
-          <div className="pf-feature-icon" style={{ background: "#EBF1FD" }}>📦</div>
-          <div className="pf-feature-title">Live Load Board</div>
-          <div className="pf-feature-desc">Browse open loads with route, equipment, weight and rate, including opportunities posted by dispatchers.</div>
-          <button className="pf-feature-link" onClick={() => document.getElementById("board")?.scrollIntoView({ behavior: "smooth" })}>Browse loads ↓</button>
-        </div>
-        <div className="pf-feature">
-          <div className="pf-feature-icon" style={{ background: "#EDE9FE" }}>🎯</div>
-          <div className="pf-feature-title">Dispatcher Directory</div>
-          <div className="pf-feature-desc">See dispatcher profiles with their experience, specialties and lanes, and choose who you want to work with.</div>
-          <button className="pf-feature-link" onClick={() => router.push("/dispatchers")}>Find dispatchers →</button>
-        </div>
-        <div className="pf-feature">
-          <div className="pf-feature-icon" style={{ background: "#E6F7EE" }}>🤖</div>
-          <div className="pf-feature-title">AI Load Alerts &amp; Route Planner</div>
-          <div className="pf-feature-desc">Get matching loads sent to your inbox, and plan routes with weather, fuel stops and tolls.</div>
-          <button className="pf-feature-link" onClick={() => router.push("/ai-matching")}>Learn more →</button>
-        </div>
-      </section>
-
-      {/* ── BOARD ── */}
-      <section className="pf-board" id="board">
-        <div className="pf-board-inner">
-          <div className="pf-eyebrow">Live Load Board</div>
-          <div className="pf-title">
-            {counts.all > 0
-              ? <>{counts.all.toLocaleString()} open {counts.all === 1 ? "load" : "loads"}. <em>Right now.</em></>
-              : <>Find your next load, <em>live.</em></>}
-          </div>
-          <div className="pf-title-sub">Updated as loads are posted.</div>
-
-          <div className="pf-tabs">
-            <button className={`pf-tab${tab === "all" ? " active" : ""}`} onClick={() => setTab("all")}>All <span className="pf-tab-n">{counts.all}</span></button>
-            <button className={`pf-tab${tab === "load" ? " active" : ""}`} onClick={() => setTab("load")}>Company Loads <span className="pf-tab-n">{counts.load}</span></button>
-            <button className={`pf-tab${tab === "dispatcher" ? " active" : ""}`} onClick={() => setTab("dispatcher")}>Dispatcher Opportunities <span className="pf-tab-n">{counts.dispatcher}</span></button>
-          </div>
-
-          <div className="pf-toolbar">
-            <input className="pf-search" placeholder="🔍  Search by origin, destination, or poster..." value={search} onChange={(e) => setSearch(e.target.value)} />
-            <select className="pf-select" value={equipment} onChange={(e) => setEquipment(e.target.value)}>
-              <option>All Equipment</option>
-              <option>Dry Van</option>
-              <option>Reefer</option>
-              <option>Flatbed</option>
-              <option>Box Truck</option>
-              <option>Sprinter/Cargo Van</option>
-              <option>Step Deck</option>
-              <option>RGN / Lowboy</option>
-              <option>Tanker</option>
-              <option>HotShot</option>
-              <option>Power Only</option>
-              <option>Other</option>
-            </select>
-            <select className="pf-select" value={distance} onChange={(e) => setDistance(e.target.value)}>
-              <option>Any Distance</option>
-              <option>Under 500mi</option>
-              <option>500–1000mi</option>
-              <option>1000mi+</option>
-            </select>
-            <div className="pf-live"><span className="pf-dot" /> Live</div>
-          </div>
-
-          {loadError && <div className="pf-error">{loadError}</div>}
-
-          {loading ? (
-            <div className="pf-empty"><div className="pf-spinner" />Loading live loads...</div>
-          ) : filtered.length === 0 ? (
-            <div className="pf-empty">
-              <b>No loads to show right now</b>
-              Try a different search or filter, or check back soon.
+        {/* ── PAGE HEADER ── */}
+        <div className="plt-header">
+          <div className="plt-header-left">
+            <div className="plt-eyebrow">
+              <span className="plt-live-dot" />
+              {" "}Live Load Board
             </div>
-          ) : (
-            <div className="pf-list">
-              {filtered.map((r) => {
-                const eq = EQ_STYLE[r.equipment] || { bg: "#EFF1F5", color: "#6B7A8D" };
-                return (
-                  <div key={r.key} className={`pf-card${r.source === "dispatcher" ? " dispatcher" : ""}`} onClick={() => openRow(r)}>
-                    <div>
-                      <div className="pf-route">{r.source === "dispatcher" ? r.title : `${r.pickup} → ${r.delivery}`}</div>
-                      <div className="pf-route-sub">
-                        {r.source === "dispatcher" ? `${r.pickup} → ${r.delivery} · ` : ""}
-                        {r.miles ? `${r.miles.toLocaleString()} mi` : ""}
-                        {r.pickupDate ? ` · Pickup ${fmtDate(r.pickupDate)}` : ""}
-                      </div>
-                      <div className="pf-poster">
-                        <span>Posted by {r.postedBy}</span>
-                        {r.source === "dispatcher" && <span className="pf-tag disp">Dispatcher</span>}
-                        {r.verified && <span className="pf-tag ver">Verified</span>}
-                      </div>
+            <div className="plt-title">LoadOps <em>AI Platform</em></div>
+            <div className="plt-sub">AI-powered freight matching. Browse live loads, including opportunities posted by dispatchers.</div>
+          </div>
+
+          <div className="plt-stats-row">
+            <div className="plt-stat">
+              <div className="plt-stat-n blue">{filteredLoads.length}</div>
+              <div className="plt-stat-l">Active Loads</div>
+            </div>
+            <div className="plt-stat">
+              <div className="plt-stat-n purple">{savedLoads.length}</div>
+              <div className="plt-stat-l">Saved Loads</div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── AI SECTION ── */}
+        <div className="plt-ai">
+          <div className="plt-ai-left">
+            <div className="plt-ai-badge">🤖 AI Freight Assistant</div>
+            <div className="plt-ai-title">Get matching loads sent to you</div>
+            <div className="plt-ai-desc">Set your lanes and equipment and get matching loads sent to your inbox, and plan your trip with the route planner.</div>
+          </div>
+          <div className="plt-ai-btns">
+            <button
+  className="plt-ai-btn-primary"
+  onClick={() => router.push("/ai-alerts")}
+>
+  ⚡ Enable AI Alerts
+</button>
+            <button className="plt-ai-btn-ghost"  onClick={() => {
+    router.push("/route-planner");
+  }}>🗺 Route Planner</button>
+            <button
+  className="plt-ai-btn-purple"
+  onClick={() => router.push("/ai-email-matching")}
+>
+  📬 AI Email Matching
+</button>
+          </div>
+        </div>
+
+        {/* ── FILTERS ── */}
+        <div className="plt-filters">
+          <div className="plt-filter-header">
+            <div className="plt-filter-title">
+              🔍 Search & Filter
+              {activeFilters > 0 && <span className="plt-filter-count">{activeFilters} active</span>}
+            </div>
+            {activeFilters > 0 && <button className="plt-reset-btn" onClick={resetFilters}>✕ Reset All</button>}
+          </div>
+
+          <div className="plt-filter-grid">
+            <div className="plt-filter-group">
+              <div className="plt-filter-label">Pickup Location</div>
+              <input placeholder="City, State or ZIP" value={pickupSearch} onChange={(e) => setPickupSearch(e.target.value)} className="plt-input" />
+              {pickupSearch && <iframe className="plt-minimap" loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(pickupSearch)}&output=embed`} />}
+            </div>
+
+            <div className="plt-filter-group">
+              <div className="plt-filter-label">Delivery Location</div>
+              <input placeholder="City, State or ZIP" value={deliverySearch} onChange={(e) => setDeliverySearch(e.target.value)} className="plt-input" />
+              {deliverySearch && <iframe className="plt-minimap" loading="lazy" src={`https://www.google.com/maps?q=${encodeURIComponent(deliverySearch)}&output=embed`} />}
+            </div>
+
+            <div className="plt-filter-group">
+              <div className="plt-filter-label">Pickup Deadhead (mi)</div>
+              <input placeholder="e.g. 50" value={pickupDeadhead} onChange={(e) => setPickupDeadhead(e.target.value)} className="plt-input" />
+            </div>
+
+            <div className="plt-filter-group">
+              <div className="plt-filter-label">Delivery Deadhead (mi)</div>
+              <input placeholder="e.g. 50" value={deliveryDeadhead} onChange={(e) => setDeliveryDeadhead(e.target.value)} className="plt-input" />
+            </div>
+
+            <div className="plt-filter-group">
+              <div className="plt-filter-label">Equipment Type</div>
+              <select value={equipmentFilter} onChange={(e) => setEquipmentFilter(e.target.value)} className="plt-input">
+                <option value="">All Equipment</option>
+                <optgroup label="Van & Cargo">
+                  <option>Dry Van</option>
+                  <option>Reefer</option>
+                  <option>Box Truck</option>
+                  <option>Sprinter/Cargo Van</option>
+                </optgroup>
+                <optgroup label="Flatbed & Heavy">
+                  <option>FlatBed</option>
+                  <option>Step Deck</option>
+                  <option>RGN / Lowboy</option>
+                </optgroup>
+                <optgroup label="Specialized">
+                  <option>Tanker</option>
+                  <option>HotShot</option>
+                  <option>Power Only</option>
+                  <option>Other</option>
+                </optgroup>
+              </select>
+            </div>
+
+            <div className="plt-filter-group">
+              <div className="plt-filter-label">Load Type</div>
+              <select value={loadType} onChange={(e) => setLoadType(e.target.value)} className="plt-input">
+                <option value="">Any Load Type</option>
+                <option value="FTL">Full Truck Load (FTL)</option>
+                <option value="Partial">Partial Load (LTL)</option>
+              </select>
+            </div>
+
+            <div className="plt-filter-group">
+              <div className="plt-filter-label">Min Rate ($)</div>
+              <input placeholder="e.g. 1500" value={rateFilter} onChange={(e) => setRateFilter(e.target.value)} className="plt-input" />
+            </div>
+
+            <div className="plt-filter-group">
+              <div className="plt-filter-label">Max Weight (lbs)</div>
+              <input placeholder="e.g. 44000" value={maxWeight} onChange={(e) => setMaxWeight(e.target.value)} className="plt-input" />
+            </div>
+          </div>
+
+          <div className="plt-verified-row">
+            <input type="checkbox" className="plt-checkbox" id="verified" checked={verifiedOnly} onChange={() => setVerifiedOnly(!verifiedOnly)} />
+            <label className="plt-verified-label" htmlFor="verified">Show verified posters only</label>
+          </div>
+        </div>
+
+        {/* ── RESULTS HEADER ── */}
+        <div className="plt-results-header">
+          <div className="plt-results-title">
+            {filteredLoads.length > 0 ? `Showing ${filteredLoads.length} load${filteredLoads.length !== 1 ? "s" : ""}` : "No loads match your filters"}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div className="plt-results-count">{filteredLoads.length} results</div>
+            <div className="plt-results-live"><span className="plt-ldot" /> Updated live</div>
+          </div>
+        </div>
+
+        {/* ── LOADS ── */}
+        {loading ? (
+          <div className="plt-loading">
+            <div className="plt-spinner" />
+            <div className="plt-loading-txt">Loading loads...</div>
+          </div>
+
+        ) : filteredLoads.length === 0 ? (
+          <div className="plt-empty">
+            <div className="plt-empty-icon">📭</div>
+            <div className="plt-empty-title">No loads found</div>
+            <div className="plt-empty-sub">Try adjusting your filters or check back soon for new postings.</div>
+          </div>
+
+        ) : (
+          filteredLoads.map((load, idx) => {
+            const eq = equipmentColors[load.equipment] || { bg: "#EFF1F5", color: "#6B7A8D" };
+            const isSaved = savedLoads.includes(load.id);
+            const isDispatcherLoad = load.source === "dispatcher";
+
+            return (
+              <div key={`${load.source || "load"}-${load.id}`} className="plt-load-card" style={{ animationDelay: `${idx * 0.04}s` }}>
+
+                {/* TOP */}
+                <div className="plt-load-top">
+                  <div>
+                    <div className="plt-load-name">
+                      {cap(load.company_name)}
+                      {load.broker_verified && <span className="plt-verified-badge">✓ VERIFIED</span>}
+                      {isDispatcherLoad && <span className="plt-ai-badge-pill">🎯 DISPATCHER</span>}
                     </div>
-                    <div>
-                      <div className="pf-lbl">Equipment</div>
-                      <div className="pf-val">{r.equipment ? <span className="pf-eq" style={{ background: eq.bg, color: eq.color }}>{r.equipment}</span> : "—"}</div>
+                    <div className="plt-load-route">
+                      <span>{cap(load.pickup_location)}</span>
+                      <span className="plt-load-arrow">→</span>
+                      <span>{cap(load.delivery_location)}</span>
                     </div>
-                    <div>
-                      <div className="pf-lbl">Weight</div>
-                      <div className="pf-val">{r.weight ? `${Number(r.weight).toLocaleString()} lbs` : "—"}</div>
-                    </div>
-                    <div>
-                      <div className="pf-lbl">Rate</div>
-                      <div className="pf-rate">{fmtMoney(r.rate)}</div>
-                      <div className="pf-rpm">{fmtRpm(r.rate, r.miles)}</div>
-                    </div>
-                    <div><RowActions r={r} /></div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* ── DETAIL / BOOKING MODAL ── */}
-      {selected && (
-        <div className="pf-overlay" onClick={() => setSelected(null)}>
-          <div className="pf-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="pf-modal-head">
-              <div>
-                <div className="pf-modal-title">{selected.source === "dispatcher" ? selected.title : `${selected.pickup} → ${selected.delivery}`}</div>
-                <div className="pf-poster" style={{ marginTop: 0 }}>
-                  <span>Posted by {selected.postedBy}</span>
-                  {selected.source === "dispatcher" && <span className="pf-tag disp">Dispatcher</span>}
+                  <div>
+                    <div className="plt-rate">
+                      ${load.total_rate}
+                      <small>Total Rate</small>
+                    </div>
+                  </div>
                 </div>
+
+                {/* BODY: META + BOTTOM LEFT | MAP RIGHT */}
+                <div className="plt-load-body">
+                  <div className="plt-load-body-left">
+
+                    {/* META */}
+                    <div className="plt-load-meta">
+                      <div className="plt-meta-item">
+                        <div className="plt-meta-label">Equipment</div>
+                        <div className="plt-meta-value">
+                          <span className="plt-eq-tag" style={{ background: eq.bg, color: eq.color }}>{load.equipment}</span>
+                        </div>
+                      </div>
+                      <div className="plt-meta-item">
+                        <div className="plt-meta-label">Weight</div>
+                        <div className="plt-meta-value">{load.weight || "N/A"}</div>
+                      </div>
+                      <div className="plt-meta-item">
+                        <div className="plt-meta-label">MC Number</div>
+                        <div className="plt-meta-value">{load.mc_number || "N/A"}</div>
+                      </div>
+                      <div className="plt-meta-item">
+                        <div className="plt-meta-label">USDOT</div>
+                        <div className="plt-meta-value">{load.usdot || "N/A"}</div>
+                      </div>
+                      <div className="plt-meta-item">
+                        <div className="plt-meta-label">Pickup Date</div>
+                        <div className="plt-meta-value" style={{ fontSize: "0.72rem" }}>{load.pickup_date ? new Date(load.pickup_date).toLocaleDateString() : "TBD"}</div>
+                      </div>
+                    </div>
+
+                    {/* BOTTOM */}
+                    <div className="plt-load-bottom">
+                      <div className="plt-load-desc">
+                        {load.description
+                          ? <><b>Notes: </b>{load.description}</>
+                          : <span style={{ color: "#6B7A8D" }}>No additional notes</span>
+                        }
+                      </div>
+                      <div className="plt-load-actions">
+                        {isDispatcherLoad ? (
+                          load.dispatcher_id === currentUserId
+                            ? <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#6B7A8D", alignSelf: "center" }}>Your load</span>
+                            : <button className="plt-btn plt-btn-primary" style={{ background: "var(--purple)" }} onClick={() => contactDispatcher(load.dispatcher_id)}>💬 Contact Dispatcher</button>
+                        ) : (
+                          <button className="plt-btn plt-btn-primary" onClick={() => setSelectedLoad(load)}>📋 Book Load</button>
+                        )}
+                        {!isDispatcherLoad && load.phone && (
+                          <a className="plt-btn plt-btn-call" href={`tel:${load.phone.replace(/[^\d+]/g, "")}`}>
+                            📞 Call
+                          </a>
+                        )}
+                        <button className={`plt-btn plt-btn-save${isSaved ? " saved" : ""}`} onClick={() => toggleSaveLoad(load.id)}>
+                          {isSaved ? "★ Saved" : "☆ Save"}
+                        </button>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* MAP PANEL */}
+                  <div className="plt-load-map">
+                    <iframe
+                      loading="lazy"
+                      src={`https://www.google.com/maps?q=${encodeURIComponent(load.pickup_location)}&output=embed`}
+                      title={`Map for ${load.pickup_location}`}
+                    />
+                    <div className="plt-load-map-label">
+                      📍 {cap(load.pickup_location)}
+                    </div>
+                  </div>
+                </div>
+
               </div>
-              <button className="pf-close" onClick={() => setSelected(null)} aria-label="Close">✕</button>
+            );
+          })
+        )}
+      </div>
+
+      {/* ── BOOKING MODAL ── */}
+      {selectedLoad && (
+        <div className="plt-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setSelectedLoad(null); }}>
+          <div className="plt-modal">
+            <div className="plt-modal-header">
+              <div className="plt-modal-eyebrow">📋 Booking Request</div>
+              <div className="plt-modal-title">{cap(selectedLoad.company_name)}</div>
+              <div className="plt-modal-route">
+                {cap(selectedLoad.pickup_location)} → {cap(selectedLoad.delivery_location)} · ${selectedLoad.total_rate}
+              </div>
             </div>
-            <div className="pf-modal-body">
-              <div className="pf-detail-grid">
-                <div><div className="pf-lbl">Pickup</div><div className="pf-val">{selected.pickup || "—"}</div></div>
-                <div><div className="pf-lbl">Delivery</div><div className="pf-val">{selected.delivery || "—"}</div></div>
-                <div><div className="pf-lbl">Rate</div><div className="pf-val">{fmtMoney(selected.rate)} {fmtRpm(selected.rate, selected.miles) && <span style={{ color: "#6B7A8D", fontWeight: 400 }}>· {fmtRpm(selected.rate, selected.miles)}</span>}</div></div>
-                <div><div className="pf-lbl">Equipment</div><div className="pf-val">{selected.equipment || "—"}</div></div>
-                <div><div className="pf-lbl">Load type</div><div className="pf-val">{selected.loadType || "—"}</div></div>
-                <div><div className="pf-lbl">Weight</div><div className="pf-val">{selected.weight ? `${Number(selected.weight).toLocaleString()} lbs` : "—"}</div></div>
-                <div><div className="pf-lbl">Miles</div><div className="pf-val">{selected.miles ? selected.miles.toLocaleString() : "—"}</div></div>
-                <div><div className="pf-lbl">Pickup date</div><div className="pf-val">{fmtDate(selected.pickupDate)}</div></div>
-                <div><div className="pf-lbl">Delivery date</div><div className="pf-val">{fmtDate(selected.deliveryDate)}</div></div>
+
+            <div className="plt-modal-divider" />
+
+            <div className="plt-modal-fields">
+              {[
+                { label: "Carrier Name *",  placeholder: "Your company name",  key: "carrier_name", type: "text" },
+                { label: "MC Number *",     placeholder: "MC-XXXXXX",          key: "mc_number",    type: "text" },
+                { label: "Phone *",         placeholder: "Your phone number",  key: "phone",        type: "tel"  },
+                { label: "Email *",         placeholder: "your@email.com",     key: "email",        type: "email" },
+                { label: "Truck Type",      placeholder: "e.g. Dry Van 53ft",  key: "truck_type",   type: "text" },
+              ].map((f) => (
+                <div key={f.key}>
+                  <label className="plt-modal-label">{f.label}</label>
+                  <input
+                    type={f.type}
+                    placeholder={f.placeholder}
+                    value={bookingForm[f.key as keyof typeof bookingForm]}
+                    onChange={(e) => setBookingForm({ ...bookingForm, [f.key]: e.target.value })}
+                    className="plt-modal-input"
+                  />
+                </div>
+              ))}
+              <div>
+                <label className="plt-modal-label">Message (optional)</label>
+                <textarea
+                  placeholder="Any notes for the poster..."
+                  value={bookingForm.message}
+                  onChange={(e) => setBookingForm({ ...bookingForm, message: e.target.value })}
+                  className="plt-modal-input"
+                  rows={3}
+                  style={{ resize: "vertical" }}
+                />
               </div>
+            </div>
 
-              {selected.notes && <div className="pf-notes"><b>Notes: </b>{selected.notes}</div>}
+            <div className="plt-modal-hint">
+              This sends a request to the poster — your load isn't confirmed until they approve it. You'll be notified by email either way.
+            </div>
 
-              {selected.source === "dispatcher" ? (
-                selected.posterId === userId ? (
-                  <div className="pf-own">This is your load. You can manage it from your dashboard.</div>
-                ) : (
-                  <button className="pf-btn pf-btn-purple" style={{ width: "100%" }} onClick={() => contactDispatcher(selected)}>
-                    Contact Dispatcher
-                  </button>
-                )
-              ) : bookedIds.includes(selected.id) ? (
-                <div className="pf-btn pf-btn-booked" style={{ display: "block", textAlign: "center" }}>✓ Booking request sent</div>
-              ) : (
-                <>
-                  {bookError && <div className="pf-modal-error">{bookError}</div>}
-                  <div className="pf-grid2">
-                    <div className="pf-field">
-                      <div className="pf-lbl">Your name *</div>
-                      <input className="pf-input" value={form.carrier_name} onChange={(e) => setForm({ ...form, carrier_name: e.target.value })} placeholder="Name or company" />
-                    </div>
-                    <div className="pf-field">
-                      <div className="pf-lbl">Phone *</div>
-                      <input className="pf-input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+1 234 567 890" />
-                    </div>
-                  </div>
-                  <div className="pf-field">
-                    <div className="pf-lbl">MC number</div>
-                    <input className="pf-input" value={form.mc_number} onChange={(e) => setForm({ ...form, mc_number: e.target.value })} placeholder="MC-123456" />
-                  </div>
-                  <div className="pf-field">
-                    <div className="pf-lbl">Message</div>
-                    <textarea className="pf-input" style={{ minHeight: 70, resize: "vertical" }} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Anything the poster should know" />
-                  </div>
-                  <button className="pf-btn pf-btn-blue" style={{ width: "100%" }} disabled={booking} onClick={() => submitBooking(selected)}>
-                    {booking ? "Sending..." : userId ? "Send Booking Request" : "Sign up to book"}
-                  </button>
-                </>
-              )}
+            <div className="plt-modal-actions">
+              <button className="plt-modal-submit" onClick={handleBookLoad} disabled={submitting}>
+                {submitting ? "Submitting..." : "Submit Booking Request →"}
+              </button>
+              <button className="plt-modal-cancel" onClick={() => setSelectedLoad(null)} disabled={submitting}>Cancel</button>
             </div>
           </div>
         </div>
       )}
+
     </main>
   );
 }
