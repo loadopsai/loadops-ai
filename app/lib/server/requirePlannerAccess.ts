@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { getAccess } from "@/app/lib/access";
+import { paidPlanEnded } from "./paidPlan";
 
 /**
  * Stops anyone who is not on a trial or paid plan from using the planner's
@@ -29,13 +30,18 @@ export async function requirePlannerAccess(req: Request): Promise<NextResponse |
 
   const { data, error } = await supabase
     .from("user_plans")
-    .select("plan, expires_at")
+    .select("plan, expires_at, gumroad_sale_id")
     .eq("email", user.email)
     .maybeSingle();
   if (error) console.error("Could not read plan:", error.message);
 
-  if (!getAccess(data, user.created_at).canUseRoutePlanner) {
-    return NextResponse.json({ error: "Your free trial has ended. Choose a plan to keep planning trips." }, { status: 403 });
+  let access = getAccess(data, user.created_at);
+  // Plans given by hand have no sale number, so there is nothing to check.
+  if (data?.gumroad_sale_id && access.canUseRoutePlanner && access.plan !== "trial" && await paidPlanEnded(data.gumroad_sale_id)) {
+    access = getAccess(null, user.created_at);
+  }
+  if (!access.canUseRoutePlanner) {
+    return NextResponse.json({ error: "Your trial or plan has ended. Choose a plan on the pricing page to keep planning trips." }, { status: 403 });
   }
   return null;
 }
