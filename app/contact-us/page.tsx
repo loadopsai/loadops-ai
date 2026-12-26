@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 export default function ContactPage() {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
@@ -26,23 +27,39 @@ export default function ContactPage() {
 
   return (
     <div className="lo">
-      <div className="lo-wrap lo-two top">
-        <div className="lo-stack">
-          <h1>Contact us</h1>
-          <p className="lo-lead">Ask about the planner, your plan or your account. We reply within 1 business day.</p>
-          <p>Email: <a href="mailto:support@loadopsai.co">support@loadopsai.co</a></p>
+      <section className="hero left">
+        <div className="eyebrow">Get in touch</div>
+        <h1>Contact <em>LoadOps AI</em></h1>
+        <p className="hero-sub">Ask about the planner, your plan or your account. We reply within 1 business day.</p>
+      </section>
+      <div className="cols right">
+        <div className="box">
+          <div className="panel-head">✉️ Send us a message</div>
+          <form onSubmit={send} className="panel-body form-stack">
+            <label className="field">Your name<input name="name" required maxLength={100} autoComplete="name" /></label>
+            <label className="field">Your email<input name="email" type="email" required maxLength={200} autoComplete="email" /></label>
+            <label className="field">Message<textarea name="message" required maxLength={5000} /></label>
+            <label className="trap" aria-hidden="true">Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
+            <div role="status">
+              {status === "sent" && <p className="msg">Your message was sent. We will reply by email.</p>}
+              {status === "failed" && <p className="msg bad">Your message was not sent. Please email support@loadopsai.co instead.</p>}
+            </div>
+            <button className="btn" disabled={status === "sending"}>{status === "sending" ? "Sending…" : "Send Message →"}</button>
+          </form>
         </div>
-        <form onSubmit={send} className="lo-stack" style={{ alignItems: "stretch" }}>
-          <label className="lo-field">Your name<input name="name" required maxLength={100} autoComplete="name" /></label>
-          <label className="lo-field">Your email<input name="email" type="email" required maxLength={200} autoComplete="email" /></label>
-          <label className="lo-field">Message<textarea name="message" required maxLength={5000} /></label>
-          <label className="lo-trap" aria-hidden="true">Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
-          <div role="status">
-            {status === "sent" && <p className="lo-msg">Your message was sent. We will reply by email.</p>}
-            {status === "failed" && <p className="lo-msg bad">Your message was not sent. Please email support@loadopsai.co instead.</p>}
+        <div className="side">
+          <div className="darkbox">
+            <h2>Email us</h2>
+            <p>For help with your account, plan or the planner.</p>
+            <a href="mailto:support@loadopsai.co">support@loadopsai.co</a>
           </div>
-          <button className="lo-btn" disabled={status === "sending"}>{status === "sending" ? "Sending…" : "Send message"}</button>
-        </form>
+          <div className="box">
+            <div className="box-head">Quick links</div>
+            <Link className="box-row" href="/help-center"><span aria-hidden="true">💡</span>Help Center</Link>
+            <Link className="box-row" href="/pricing"><span aria-hidden="true">💳</span>Pricing</Link>
+            <Link className="box-row" href="/how-it-works"><span aria-hidden="true">🗺️</span>How it works</Link>
+          </div>
+        </div>
       </div>
     </div>
   );

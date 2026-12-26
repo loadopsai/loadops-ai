@@ -1,17 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import AuthShell from "@/app/component/site/AuthShell";
+import Points from "@/app/component/site/Points";
 import { supabase } from "@/app/lib/supabase";
 
 type WithPixel = Window & { fbq?: (action: string, event: string) => void };
 
+const ROLES = [
+  { value: "carrier", icon: "🚛", label: "Driver or carrier" },
+  { value: "dispatcher", icon: "🎯", label: "Dispatcher" },
+];
+
+// The role can come from the address, so this part has to load in the browser.
 export default function SignupPage() {
+  return <Suspense><SignupForm /></Suspense>;
+}
+
+function SignupForm() {
+  const wanted = useSearchParams().get("role");
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("carrier");
+  const [role, setRole] = useState(wanted === "dispatcher" ? "dispatcher" : "carrier");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -33,35 +46,40 @@ export default function SignupPage() {
 
   if (sentTo) {
     return (
-      <div className="lo lo-auth">
-        <div className="lo-card">
-          <h1>Check your email</h1>
-          <p>We sent a link to <strong>{sentTo}</strong>. Open it to confirm your account, then log in.</p>
-          <p className="lo-small lo-muted">Nothing there after a few minutes? Check your spam folder.</p>
-          <Link href="/login" className="lo-btn wide">Go to log in</Link>
-        </div>
-      </div>
+      <AuthShell title="Check your email">
+        <p>We sent a link to <strong>{sentTo}</strong>. Open it to confirm your account, then log in.</p>
+        <p className="fine" style={{ margin: 0 }}>Nothing there after a few minutes? Check your spam folder.</p>
+        <Link href="/login" className="btn wide">Go to log in →</Link>
+      </AuthShell>
     );
   }
 
   return (
-    <div className="lo lo-auth">
-      <form onSubmit={signUp}>
-        <h1>Start your free trial</h1>
-        <p>The full route planner, free for 7 days. No card needed.</p>
-        <label className="lo-field">Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label className="lo-field">Password<input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /><small>At least 6 characters</small></label>
-        <label className="lo-field">I am a
-          <select value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="carrier">Truck owner or driver</option>
-            <option value="dispatcher">Dispatcher</option>
-          </select>
-        </label>
-        <label className="lo-check"><input type="checkbox" required /><span>I am 18 or older and agree to the <Link href="/terms-of-service">Terms</Link> and <Link href="/privacy-policy">Privacy Policy</Link>.</span></label>
-        <div role="status">{error && <p className="lo-msg bad">{error}</p>}</div>
-        <button className="lo-btn wide" disabled={busy}>{busy ? "Please wait…" : "Create my account"}</button>
-        <p className="lo-small">Already have an account? <Link href="/login">Log in</Link></p>
+    <AuthShell title="Start your free trial" note="Free for 7 days. No card needed." side={(
+      <>
+        <h2>The smarter way<br />to plan <em>a trip</em></h2>
+        <p>Everything you need to know about a load, before you say yes.</p>
+        <Points items={[
+          { icon: "🗺️", title: "Route and drive time", text: "See the trip on a map, with miles, hours and breaks." },
+          { icon: "🌤️", title: "Weather and stops", text: "Weather at both ends, with fuel and rest near your pickup." },
+          { icon: "💰", title: "Fuel cost and profit", text: "Worked out from your own truck costs." },
+        ]} />
+      </>
+    )}>
+      <form onSubmit={signUp} className="form-stack">
+        <fieldset className="choice">
+          <legend>I am a</legend>
+          {ROLES.map((r) => (
+            <label key={r.value}><input type="radio" name="role" value={r.value} checked={role === r.value} onChange={() => setRole(r.value)} /><i aria-hidden="true">{r.icon}</i>{r.label}</label>
+          ))}
+        </fieldset>
+        <label className="field">Email<input type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="field">Password<input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /><small>At least 6 characters</small></label>
+        <label className="check"><input type="checkbox" required /><span>I am 18 or older and agree to the <Link href="/terms-of-service">Terms</Link> and <Link href="/privacy-policy">Privacy Policy</Link>.</span></label>
+        <div role="status">{error && <p className="msg bad">{error}</p>}</div>
+        <button className="btn wide" disabled={busy}>{busy ? "Please wait…" : "Create My Account →"}</button>
       </form>
-    </div>
+      <p className="auth-swap">Already have an account? <Link href="/login">Log in →</Link></p>
+    </AuthShell>
   );
 }

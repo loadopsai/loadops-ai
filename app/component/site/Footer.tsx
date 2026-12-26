@@ -1,26 +1,27 @@
 import Link from "next/link";
 
-const LINKS = [
-  ["/help-center", "Help"],
-  ["/contact-us", "Contact"],
-  ["/terms-of-service", "Terms"],
-  ["/privacy-policy", "Privacy"],
-  ["/refund-policy", "Refunds"],
-  ["/cookie-policy", "Cookies"],
+const COLUMNS = [
+  { title: "Product", links: [["/route-planner", "Route Planner"], ["/how-it-works", "How It Works"], ["/pricing", "Pricing"]] },
+  { title: "Policies", links: [["/privacy-policy", "Privacy Policy"], ["/terms-of-service", "Terms of Service"], ["/refund-policy", "Refund Policy"], ["/cookie-policy", "Cookie Policy"]] },
+  { title: "Support", links: [["/help-center", "Help Center"], ["/contact-us", "Contact Us"]] },
 ];
 
 export default function Footer() {
   return (
-    <footer className="lo lo-dark">
-      <div className="lo-foot-in">
+    <footer className="lo ft">
+      <div className="ft-grid">
         <div>
-          <Link href="/" className="lo-logo">LoadOps AI</Link>
-          <div>© 2026 LoadOps AI</div>
+          <Link href="/" className="logo">Load<span>Ops</span> AI</Link>
+          <p>The route and profit planner for truck drivers, carriers and dispatchers.</p>
         </div>
-        <nav aria-label="Footer">
-          {LINKS.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
-        </nav>
+        {COLUMNS.map((col) => (
+          <nav key={col.title} aria-label={col.title}>
+            <h2>{col.title}</h2>
+            <ul>{col.links.map(([href, label]) => <li key={href}><Link href={href}>{label}</Link></li>)}</ul>
+          </nav>
+        ))}
       </div>
+      <div className="ft-end">© 2026 LoadOps AI. All rights reserved.</div>
     </footer>
   );
 }

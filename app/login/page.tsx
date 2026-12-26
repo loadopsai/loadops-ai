@@ -3,6 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import AuthShell from "@/app/component/site/AuthShell";
+import Points from "@/app/component/site/Points";
 import { supabase } from "@/app/lib/supabase";
 
 export default function LoginPage() {
@@ -34,16 +36,24 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="lo lo-auth">
-      <form onSubmit={logIn}>
-        <h1>Log in</h1>
-        <label className="lo-field">Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label className="lo-field">Password<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-        <button type="button" className="lo-link" onClick={forgot} disabled={busy}>Forgot password?</button>
-        <div role="status">{note && <p className={`lo-msg${note.bad ? " bad" : ""}`}>{note.text}</p>}</div>
-        <button className="lo-btn wide" disabled={busy}>{busy ? "Please wait…" : "Log in"}</button>
-        <p className="lo-small">New here? <Link href="/signup">Start your free trial</Link></p>
+    <AuthShell title="Log in to LoadOps AI" note="Open your route planner" side={(
+      <>
+        <h2>Welcome back to<br /><em>LoadOps AI</em></h2>
+        <p>Your planner is ready for the next load.</p>
+        <Points items={[
+          { icon: "🗺️", title: "Plan a trip", text: "Route, drive time, weather and stops in one place." },
+          { icon: "💰", title: "Check the profit", text: "See what a load leaves you before you take it." },
+        ]} />
+      </>
+    )}>
+      <form onSubmit={logIn} className="form-stack">
+        <label className="field">Email<input type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+        <label className="field">Password<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <button type="button" className="link" onClick={forgot} disabled={busy}>Forgot password?</button>
+        <div role="status">{note && <p className={`msg${note.bad ? " bad" : ""}`}>{note.text}</p>}</div>
+        <button className="btn wide" disabled={busy}>{busy ? "Please wait…" : "Log In →"}</button>
       </form>
-    </div>
+      <p className="auth-swap">New here? <Link href="/signup">Start your free trial →</Link></p>
+    </AuthShell>
   );
 }

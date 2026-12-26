@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import AuthShell from "@/app/component/site/AuthShell";
 import Plans from "@/app/component/site/Plans";
+import ProfitLines from "@/app/component/site/ProfitLines";
 import { calcProfit, toNumber, usd, usdPerMile } from "@/app/lib/profit";
 import { supabase } from "@/app/lib/supabase";
 import { usePlan } from "@/app/lib/usePlan";
@@ -10,7 +12,7 @@ import { buildAdvicePrompt, type Advice, type LiveData, type RouteInfo, type Sto
 
 const EQUIPMENT = ["Dry Van", "Reefer", "Flatbed", "Step Deck", "Box Truck", "Sprinter/Cargo Van", "HotShot", "Tanker", "Power Only"];
 const TRUCK_KEY = "loadops-truck";
-const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight: "", equipment: EQUIPMENT[0], tolls: "" };
+const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight: "", fuelBudget: "", equipment: EQUIPMENT[0], tolls: "" };
 // Starting points only. Drivers replace these with their own numbers.
 const START_TRUCK = { mpg: "6.5", fuelPrice: "3.75", otherPerMile: "0.95" };
 
@@ -107,26 +109,27 @@ export default function RoutePlannerPage() {
     }
   };
 
-  if (loading) return <div className="lo lo-planner"><div className="lo-empty">Loading…</div></div>;
+  if (loading) return <div className="lo"><div className="rp" /></div>;
 
   if (!user) {
     return (
-      <div className="lo lo-auth">
-        <div className="lo-card">
-          <h1>Log in to plan a trip</h1>
-          <Link href="/login" className="lo-btn wide">Log in</Link>
-          <p className="lo-small">New here? <Link href="/signup">Start your 7-day free trial</Link>. No card needed.</p>
-        </div>
-      </div>
+      <AuthShell title="Log in to plan a trip" note="Your route, weather, stops, fuel cost and profit in one plan.">
+        <Link href="/login" className="btn wide">Log In →</Link>
+        <p className="auth-swap">New here? <Link href="/signup">Start your 7-day free trial →</Link></p>
+      </AuthShell>
     );
   }
 
   if (!canUseRoutePlanner) {
     return (
-      <div className="lo"><div className="lo-wrap">
-        <Plans checkout title="Choose a plan to keep planning trips" note="Your free trial has ended." />
-        <p className="lo-muted" style={{ marginTop: 24 }}>Pay with <strong>{user.email}</strong> so your plan switches on by itself.</p>
-      </div></div>
+      <div className="lo"><section className="sec alt">
+        <div className="sec-head center">
+          <div className="eyebrow">Your free trial has ended</div>
+          <h2>Choose a plan to <em>keep planning trips</em></h2>
+          <p className="sec-sub">Pay with <strong>{user.email}</strong> so your plan switches on by itself.</p>
+        </div>
+        <Plans />
+      </section></div>
     );
   }
 
@@ -134,139 +137,173 @@ export default function RoutePlannerPage() {
   const number = { type: "number", inputMode: "decimal", min: "0", step: "any" } as const;
 
   return (
-    <div className="lo lo-planner">
-      <div className="lo-planner-in">
-        <div className="lo-planner-top">
-          <h1>Plan a trip</h1>
-          {trialEndsAt && <p>Your free trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. <Link href="/pricing">See plans</Link></p>}
+    <div className="lo"><div className="rp">
+      <div className="rp-head">
+        <div>
+          <div className="eyebrow"><span className="dot" />Route planner</div>
+          <h1>Plan your <em>next trip</em></h1>
+          <p>Enter the load and your truck. Get the route, weather, stops, fuel cost and profit.</p>
         </div>
-        <div className="lo-planner-grid">
-          <form onSubmit={plan} className="lo-sheet">
-            <fieldset>
-              <legend>The load</legend>
-              <label className="lo-field full">Pickup<input required minLength={3} placeholder="Dallas, TX" {...field("pickup")} /></label>
-              <label className="lo-field full">Delivery<input required minLength={3} placeholder="Atlanta, GA" {...field("delivery")} /></label>
-              <label className="lo-field">Load pays ($)<input required {...number} {...field("rate")} /></label>
-              <label className="lo-field">Empty miles<input {...number} placeholder="0" {...field("emptyMiles")} /></label>
-              <label className="lo-field">Truck type<select {...field("equipment")}>{EQUIPMENT.map((x) => <option key={x}>{x}</option>)}</select></label>
-              <label className="lo-field">Weight (lbs)<input {...number} {...field("weight")} /></label>
-              <label className="lo-field full">Tolls ($)<input {...number} placeholder="0" {...field("tolls")} /><small>We do not know your truck tolls. Add them if the route has any.</small></label>
-            </fieldset>
-            <fieldset>
-              <legend>Your truck</legend>
-              <label className="lo-field">Miles per gallon<input required {...number} value={truck.mpg} onChange={(e) => changeTruck("mpg", e.target.value)} /></label>
-              <label className="lo-field">Fuel price ($)<input required {...number} value={truck.fuelPrice} onChange={(e) => changeTruck("fuelPrice", e.target.value)} /></label>
-              <label className="lo-field full">Other costs per mile ($)<input required {...number} value={truck.otherPerMile} onChange={(e) => changeTruck("otherPerMile", e.target.value)} /><small>Insurance, truck payment, repairs and your pay. Use your own numbers. We remember them on this device.</small></label>
-            </fieldset>
-            <div role="status">{error && <p className="lo-msg bad">{error}</p>}</div>
-            <button className="lo-btn wide" disabled={busy}>{busy ? "Planning…" : "Plan this trip"}</button>
-          </form>
+        {trialEndsAt && <div className="trial">Your free trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. <Link href="/pricing">See plans</Link></div>}
+      </div>
+      <div className="rp-grid">
+        <form onSubmit={plan} className="panel rp-form">
+          <fieldset>
+            <legend>The load</legend>
+            <label className="field full">📍 Pickup<input required minLength={3} placeholder="Dallas, TX" {...field("pickup")} /></label>
+            <label className="field full">🏁 Delivery<input required minLength={3} placeholder="Atlanta, GA" {...field("delivery")} /></label>
+            <label className="field">Truck type<select {...field("equipment")}>{EQUIPMENT.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="field">Weight (lbs)<input {...number} placeholder="44000" {...field("weight")} /></label>
+            <label className="field">Load pays ($)<input required {...number} placeholder="2400" {...field("rate")} /></label>
+            <label className="field">Fuel budget ($)<input {...number} placeholder="800" {...field("fuelBudget")} /></label>
+            <label className="field">Empty miles<input {...number} placeholder="0" {...field("emptyMiles")} /></label>
+            <label className="field">Tolls ($)<input {...number} placeholder="0" {...field("tolls")} /></label>
+          </fieldset>
+          <fieldset>
+            <legend>Your truck costs</legend>
+            <label className="field">Miles / gallon<input required {...number} value={truck.mpg} onChange={(e) => changeTruck("mpg", e.target.value)} /></label>
+            <label className="field">Fuel price ($)<input required {...number} value={truck.fuelPrice} onChange={(e) => changeTruck("fuelPrice", e.target.value)} /></label>
+            <label className="field full">Other costs per mile ($)<input required {...number} value={truck.otherPerMile} onChange={(e) => changeTruck("otherPerMile", e.target.value)} /><small>Insurance, truck payment, repairs and your pay. Saved on this device.</small></label>
+          </fieldset>
+          <div className="rp-foot">
+            <div role="status">{error && <p className="msg bad">{error}</p>}</div>
+            <button className="btn wide" disabled={busy}>{busy ? "Planning…" : "Plan This Trip →"}</button>
+          </div>
+        </form>
 
-          <div ref={resultsRef} className="lo-results-anchor">{result ? (
-            <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} advice={advice} />
-          ) : (
-            <div className="lo-sheet lo-empty">
-              <h2>What does this load really pay?</h2>
-              <p>Enter the load and your truck costs. You will see the profit, map, weather and stops here.</p>
+        <div ref={resultsRef} className="rp-anchor">
+          <div className="panel">
+            <div className="rp-bar">
+              <div>
+                <small>Trip plan</small>
+                <h2>{result ? `${result.trip.pickup} → ${result.trip.delivery}` : "Your trip plan"}</h2>
+                {result && <p>{result.trip.equipment}{result.trip.weight && ` · ${toNumber(result.trip.weight).toLocaleString("en-US")} lbs`}</p>}
+              </div>
+              <div className={`state${busy ? " busy" : result ? " ready" : ""}`}>{busy ? "Planning" : result ? "Plan ready" : "Ready to plan"}</div>
             </div>
-          )}</div>
+            {busy ? (
+              <div className="rp-empty"><div className="spinner" /><p>Getting your route, weather and stops…</p></div>
+            ) : result ? (
+              <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} advice={advice} />
+            ) : (
+              <div className="rp-empty"><i aria-hidden="true">🗺️</i><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </div></div>
   );
 }
 
+const TABS = ["📊 Overview", "🗺️ Map", "💵 Profit", "🛏️ Stops", "🌤️ Weather"];
+
 function Results({ result, inputs, truck, advice }: { result: Result; inputs: Trip; truck: typeof START_TRUCK; advice: Advice | "loading" | "failed" | null }) {
+  const [tab, setTab] = useState(0);
   const { trip, live: { route, weather, stops, traffic } } = result;
   // Money fields update the result as they are typed. Places need a new plan.
   const profit = calcProfit({
     rate: toNumber(inputs.rate), loadedMiles: route.distanceMiles, emptyMiles: toNumber(inputs.emptyMiles),
     tolls: toNumber(inputs.tolls), mpg: toNumber(truck.mpg), fuelPrice: toNumber(truck.fuelPrice), otherPerMile: toNumber(truck.otherPerMile),
   });
+  const tips = advice && typeof advice === "object" ? advice : null;
 
   return (
-    <div className="lo-results">
-      <section className="lo-sheet">
-        <div className="lo-sheet-head"><h2>{trip.pickup} to {trip.delivery}</h2><span className="lo-small lo-muted">Estimate</span></div>
-        <dl className="lo-facts">
-          <div><dt>Loaded miles</dt><dd>{route.distanceMiles.toLocaleString("en-US")}</dd></div>
-          <div><dt>Drive time by car</dt><dd>{route.driveHoursFormatted}</dd></div>
-          {profit && <div><dt>Load pays per mile</dt><dd>{usdPerMile(toNumber(inputs.rate) / profit.totalMiles)}</dd></div>}
-        </dl>
-        <div className="lo-lines" aria-live="polite">
-          {profit ? (
-            <>
-              <div className="lo-line"><span>Fuel for {profit.totalMiles.toLocaleString("en-US")} miles</span><span>{usd(profit.fuel)}</span></div>
-              <div className="lo-line"><span>Tolls you entered</span><span>{usd(profit.tolls)}</span></div>
-              <div className="lo-line"><span>Other truck costs</span><span>{usd(profit.other)}</span></div>
-              <div className="lo-total">
-                <div><strong>{profit.profit < 0 ? "You lose about" : "You keep about"}</strong><div className="lo-small lo-muted">{usdPerMile(profit.profitPerMile)} for every mile you drive</div></div>
-                <b>{usd(Math.abs(profit.profit))}</b>
-              </div>
-            </>
-          ) : <span>Enter your miles per gallon to see the profit.</span>}
-        </div>
-      </section>
-
-      <p className="lo-msg"><strong>Breaks:</strong> {route.compliance.hosWarningMessage} A truck is slower than a car, so allow extra time.</p>
-
-      <iframe className="lo-map" title={`Map from ${trip.pickup} to ${trip.delivery}`} src={`https://www.google.com/maps?q=${encodeURIComponent(trip.pickup)}+to+${encodeURIComponent(trip.delivery)}&output=embed`} />
-
-      <div className="lo-pair">
-        <WeatherCard title="Weather at pickup" point={weather?.pickup} />
-        <WeatherCard title="Weather at delivery" point={weather?.delivery} />
-        <StopsCard title="Fuel near pickup" stops={stops?.fuelStops} />
-        <StopsCard title="Rest areas near pickup" stops={stops?.restStops} />
+    <>
+      <div className="tabs" role="tablist" aria-label="Trip plan">
+        {TABS.map((name, i) => <button key={name} type="button" role="tab" aria-selected={tab === i} aria-controls="trip-panel" onClick={() => setTab(i)}>{name}</button>)}
       </div>
-
-      {traffic && (
-        <p className="lo-msg">
-          <strong>Traffic at pickup now:</strong>{" "}
-          {traffic.roadClosure ? "The road is closed. Check another way in." : `${milesFromKm(traffic.currentSpeed)} mph. It is ${milesFromKm(traffic.freeFlowSpeed)} mph when the road is clear.`}
-        </p>
-      )}
-
-      <section className="lo-sheet">
-        <div className="lo-sheet-head"><h2>Tips for this trip</h2><span className="lo-small lo-muted">Written by AI. Check before you rely on it.</span></div>
-        {advice === "loading" && <p>Writing tips…</p>}
-        {advice === "failed" && <p>Tips are not available right now. The rest of your plan is complete.</p>}
-        {advice && typeof advice === "object" && (
-          <dl style={{ display: "grid", gap: 14 }}>
-            {([["Our advice", advice.recommendation], ["When to leave", advice.best_depart_time], ["Saving fuel", advice.fuel_tip], ["Finding a load back", advice.backhaul]] as const)
-              .filter(([, text]) => text)
-              .map(([label, text]) => <div key={label}><dt style={{ fontWeight: 700 }}>{label}</dt><dd>{String(text)}</dd></div>)}
-          </dl>
+      <div className="rp-body" id="trip-panel" role="tabpanel">
+        {tab === 0 && (
+          <>
+            <div className="metrics">
+              <Metric icon="📏" value={`${route.distanceMiles.toLocaleString("en-US")} mi`} label="Loaded miles" />
+              <Metric icon="⏱️" value={route.driveHoursFormatted} label="Drive time by car" />
+              <Metric icon="⛽" value={profit ? usd(profit.fuel) : "–"} label="Fuel cost" />
+              <Metric icon="🛣️" value={usd(toNumber(inputs.tolls))} label="Tolls you entered" />
+              <Metric icon="💵" value={profit ? usdPerMile(toNumber(inputs.rate) / profit.totalMiles) : "–"} label="Load pays per mile" />
+              <Metric icon="💰" value={profit ? usd(profit.profit) : "–"} label="Estimated profit" tone={!profit ? "" : profit.profit < 0 ? "bad" : "good"} />
+            </div>
+            {profit && <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />}
+            <div className="advice">
+              <small>🤖 AI trip advice</small>
+              <p>{advice === "loading" ? "Writing advice for this trip…" : tips ? String(tips.recommendation) : "Advice is not available right now. The rest of your plan is complete."}</p>
+            </div>
+            {tips?.best_depart_time && <Info icon="🕐" title="When to leave">{String(tips.best_depart_time)}</Info>}
+            <Info icon="🛑" title="Breaks" tone="amber">{route.compliance.hosWarningMessage} A truck is slower than a car, so allow extra time.</Info>
+            {tips?.fuel_tip && <Info icon="💡" title="Saving fuel" tone="green">{String(tips.fuel_tip)}</Info>}
+            {tips?.backhaul && <Info icon="↩️" title="Finding a load back" tone="purple">{String(tips.backhaul)}</Info>}
+          </>
         )}
-      </section>
-
-      <p className="lo-small lo-muted">Not a truck GPS. This route does not check height, weight or road limits. Check them before you drive.</p>
-    </div>
+        {tab === 1 && <iframe className="map" title={`Map from ${trip.pickup} to ${trip.delivery}`} src={`https://www.google.com/maps?q=${encodeURIComponent(trip.pickup)}+to+${encodeURIComponent(trip.delivery)}&output=embed`} />}
+        {tab === 2 && (profit ? (
+          <>
+            <div className="two">
+              <Metric icon="💵" value={usd(toNumber(inputs.rate))} label="Load pays" />
+              <Metric icon="💰" value={usd(profit.profit)} label="Estimated profit" tone={profit.profit < 0 ? "bad" : "good"} />
+            </div>
+            <ProfitLines trip={profit} />
+            <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />
+          </>
+        ) : <p>Enter your miles per gallon to see the profit.</p>)}
+        {tab === 3 && (
+          <div className="two">
+            <StopsCard title="⛽ Fuel near pickup" stops={stops?.fuelStops} />
+            <StopsCard title="🛏️ Rest areas near pickup" stops={stops?.restStops} />
+          </div>
+        )}
+        {tab === 4 && (
+          <>
+            <div className="two">
+              <WeatherCard title="Pickup" place={trip.pickup} point={weather?.pickup} />
+              <WeatherCard title="Delivery" place={trip.delivery} point={weather?.delivery} />
+            </div>
+            <Info icon="🚦" title="Traffic at pickup now" tone={traffic?.roadClosure ? "red" : "amber"}>
+              {!traffic ? "Not available right now." : traffic.roadClosure ? "The road is closed. Check another way in." : `${milesFromKm(traffic.currentSpeed)} mph. It is ${milesFromKm(traffic.freeFlowSpeed)} mph when the road is clear.`}
+            </Info>
+          </>
+        )}
+        <p className="fine">All figures are estimates. This is not a truck GPS, so check height, weight and road limits before you drive.</p>
+      </div>
+    </>
   );
 }
 
-function WeatherCard({ title, point }: { title: string; point?: WeatherPoint | null }) {
+function Metric({ icon, value, label, tone = "" }: { icon: string; value: string; label: string; tone?: string }) {
+  return <div className={`metric ${tone}`}><i aria-hidden="true">{icon}</i><b>{value}</b><span>{label}</span></div>;
+}
+
+function Info({ icon, title, tone = "", children }: { icon: string; title: string; tone?: string; children: React.ReactNode }) {
+  return <div className={`info ${tone}`}><i aria-hidden="true">{icon}</i><div><h3>{title}</h3><p>{children}</p></div></div>;
+}
+
+function FuelBudget({ fuel, budget }: { fuel: number; budget: number }) {
+  if (!budget) return null;
+  const over = fuel - Math.round(budget);
+  return over > 0
+    ? <Info icon="⛽" title="Fuel budget" tone="red">This trip needs about {usd(over)} more than your {usd(budget)} fuel budget.</Info>
+    : <Info icon="⛽" title="Fuel budget" tone="green">Fuel fits your {usd(budget)} budget, with about {usd(-over)} left.</Info>;
+}
+
+function WeatherCard({ title, place, point }: { title: string; place: string; point?: WeatherPoint | null }) {
   return (
-    <section className="lo-sheet">
-      <h2>{title}</h2>
+    <Info icon="🌤️" title={`${title}: ${place}`} tone={point?.alert ? "red" : ""}>
       {point ? (
-        <p style={{ marginTop: 8 }}>
+        <>
           {point.condition}{point.tempF != null && `, ${Math.round(point.tempF)}°F`}{point.windMph != null && `, wind ${Math.round(point.windMph)} mph`}
           {point.alert && <strong style={{ display: "block" }}>{point.alert}</strong>}
-        </p>
-      ) : <p className="lo-muted" style={{ marginTop: 8 }}>Not available right now.</p>}
-    </section>
+        </>
+      ) : "Not available right now."}
+    </Info>
   );
 }
 
 function StopsCard({ title, stops }: { title: string; stops?: Stop[] }) {
   return (
-    <section className="lo-sheet">
-      <h2 style={{ marginBottom: 10 }}>{title}</h2>
+    <section className="stop-card">
+      <h3>{title}</h3>
       {stops?.length ? (
-        <ul className="lo-list">
-          {stops.slice(0, 5).map((s, i) => <li key={i}><span>{s.name}</span><span>{(s.distanceKm * 0.621371).toFixed(1)} mi</span></li>)}
-        </ul>
-      ) : <p className="lo-muted">{stops ? "None found within 30 miles." : "Not available right now."}</p>}
+        <ul>{stops.slice(0, 5).map((s, i) => <li key={i}>{s.name}<span>{(s.distanceKm * 0.621371).toFixed(1)} mi</span></li>)}</ul>
+      ) : <p>{stops ? "None found within 30 miles." : "Not available right now."}</p>}
     </section>
   );
 }

@@ -15,8 +15,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: { default: "LoadOps AI: know what a load really pays", template: "%s | LoadOps AI" },
-  description: "Enter the pickup, delivery and rate. See the miles, fuel and estimated profit before you take a load. Built for owner-operators and small fleets.",
+  title: { default: "LoadOps AI: route and profit planner for truckers", template: "%s | LoadOps AI" },
+  description: "Enter your pickup, delivery, truck and load. See the route, weather, fuel cost, rest areas and estimated profit before you drive.",
 };
 const META_PIXEL_ID = "940364195777525";
 

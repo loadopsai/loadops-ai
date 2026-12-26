@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import AuthShell from "@/app/component/site/AuthShell";
 import { supabase } from "@/app/lib/supabase";
 
 export default function ResetPasswordPage() {
@@ -20,21 +21,17 @@ export default function ResetPasswordPage() {
     else setDone(true);
   };
 
+  if (done) {
+    return <AuthShell title="Password changed"><Link href="/route-planner" className="btn wide">Open the route planner →</Link></AuthShell>;
+  }
+
   return (
-    <div className="lo lo-auth">
-      {done ? (
-        <div className="lo-card">
-          <h1>Password changed</h1>
-          <Link href="/route-planner" className="lo-btn wide">Open the route planner</Link>
-        </div>
-      ) : (
-        <form onSubmit={save}>
-          <h1>Choose a new password</h1>
-          <label className="lo-field">New password<input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /><small>At least 6 characters</small></label>
-          <div role="status">{error && <p className="lo-msg bad">{error} <Link href="/login">Log in</Link></p>}</div>
-          <button className="lo-btn wide" disabled={busy}>{busy ? "Please wait…" : "Save password"}</button>
-        </form>
-      )}
-    </div>
+    <AuthShell title="Choose a new password">
+      <form onSubmit={save} className="form-stack">
+        <label className="field">New password<input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /><small>At least 6 characters</small></label>
+        <div role="status">{error && <p className="msg bad">{error} <Link href="/login">Log in</Link></p>}</div>
+        <button className="btn wide" disabled={busy}>{busy ? "Please wait…" : "Save password"}</button>
+      </form>
+    </AuthShell>
   );
 }
