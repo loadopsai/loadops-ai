@@ -5,6 +5,7 @@ import Link from "next/link";
 import { LuArrowRight, LuTruck, LuUsers } from "react-icons/lu";
 import { useRouter, useSearchParams } from "next/navigation";
 import AuthShell from "@/app/component/site/AuthShell";
+import PasswordField from "@/app/component/site/PasswordField";
 import { Recording } from "@/app/component/site/ProductVideo";
 import { supabase } from "@/app/lib/supabase";
 
@@ -29,14 +30,22 @@ function SignupForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
+  const [taken, setTaken] = useState(false);
 
   const signUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { role } } });
+    setTaken(false);
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { role }, emailRedirectTo: `${window.location.origin}/route-planner` } });
     if (error) {
       setError(error.message);
+      setBusy(false);
+      return;
+    }
+    // For an email that already has an account, Supabase reports success with no identities and creates nothing.
+    if (data.user?.identities?.length === 0) {
+      setTaken(true);
       setBusy(false);
       return;
     }
@@ -71,9 +80,12 @@ function SignupForm() {
           ))}
         </fieldset>
         <label className="field">Email<input type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label className="field">Password<input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /><small>At least 6 characters</small></label>
+        <PasswordField label="Password" value={password} onChange={setPassword} isNew />
         <label className="check"><input type="checkbox" required /><span>I am 18 or older and agree to the <Link href="/terms-of-service">Terms</Link> and <Link href="/privacy-policy">Privacy Policy</Link>.</span></label>
-        <div role="status">{error && <p className="msg bad">{error}</p>}</div>
+        <div role="status">
+          {error && <p className="msg bad">{error}</p>}
+          {taken && <p className="msg bad">This email already has an account, so your new password was not saved. <Link href="/login">Log in</Link> with your old password, or choose Forgot password there.</p>}
+        </div>
         <button className="btn wide" disabled={busy}>{busy ? "Please wait…" : <>Create My Account<LuArrowRight aria-hidden="true" /></>}</button>
       </form>
       <p className="auth-swap">Already have an account? <Link href="/login">Log in →</Link></p>

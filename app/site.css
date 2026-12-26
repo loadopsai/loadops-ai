@@ -384,6 +384,9 @@
 .lo .check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.84rem; line-height: 1.5; color: var(--txt3); }
 .lo .check input { width: 19px; height: 19px; margin-top: 1px; flex: none; accent-color: var(--blue); }
 .lo .link { align-self: flex-end; margin-top: -6px; padding: 4px 0; border: 0; background: none; font-size: 0.84rem; font-weight: 600; color: var(--blue); cursor: pointer; }
+.lo .password { position: relative; }
+.lo .password input { width: 100%; padding-right: 64px; }
+.lo .password button { position: absolute; top: 0; right: 0; height: 100%; padding: 0 14px; border: 0; border-radius: 10px; background: none; font-size: 0.82rem; font-weight: 700; color: var(--blue); cursor: pointer; }
 .lo .link:hover { text-decoration: underline; }
 .lo .auth-swap { padding-top: 16px; border-top: 1px solid var(--border); text-align: center; font-size: 0.87rem; color: var(--txt3); }
 .lo .auth-swap a { font-weight: 700; text-decoration: none; }

@@ -5,23 +5,32 @@ import Link from "next/link";
 import { LuArrowRight, LuRoute, LuWallet } from "react-icons/lu";
 import { useRouter } from "next/navigation";
 import AuthShell from "@/app/component/site/AuthShell";
+import PasswordField from "@/app/component/site/PasswordField";
 import Points from "@/app/component/site/Points";
 import { supabase } from "@/app/lib/supabase";
+
+const PROBLEMS: Record<string, string> = {
+  invalid_credentials: "This email and password do not match. Check your typing, or choose Forgot password to set a new one.",
+  email_not_confirmed: "Your email is not confirmed yet. Open the link we emailed you, then log in.",
+};
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [note, setNote] = useState<{ text: string; bad: boolean } | null>(null);
 
   const logIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setNote(null);
+    setUnconfirmed(false);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
-      setNote({ text: error.message, bad: true });
+      setNote({ text: PROBLEMS[error.code ?? ""] ?? error.message, bad: true });
+      setUnconfirmed(error.code === "email_not_confirmed");
       setBusy(false);
       return;
     }
@@ -34,6 +43,14 @@ export default function LoginPage() {
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
     setBusy(false);
     setNote(error ? { text: error.message, bad: true } : { text: "Check your email for a link to set a new password.", bad: false });
+  };
+
+  const resend = async () => {
+    setBusy(true);
+    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${window.location.origin}/route-planner` } });
+    setBusy(false);
+    setUnconfirmed(!!error);
+    setNote(error ? { text: error.message, bad: true } : { text: "We sent a new link. Check your email and your spam folder.", bad: false });
   };
 
   return (
@@ -49,9 +66,10 @@ export default function LoginPage() {
     )}>
       <form onSubmit={logIn} className="form-stack">
         <label className="field">Email<input type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        <label className="field">Password<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <PasswordField label="Password" value={password} onChange={setPassword} />
         <button type="button" className="link" onClick={forgot} disabled={busy}>Forgot password?</button>
         <div role="status">{note && <p className={`msg${note.bad ? " bad" : ""}`}>{note.text}</p>}</div>
+        {unconfirmed && <button type="button" className="btn ghost wide" onClick={resend} disabled={busy}>Send the link again</button>}
         <button className="btn wide" disabled={busy}>{busy ? "Please wait…" : <>Log In<LuArrowRight aria-hidden="true" /></>}</button>
       </form>
       <p className="auth-swap">New here? <Link href="/signup">Start your free trial →</Link></p>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { LuArrowRight } from "react-icons/lu";
 import AuthShell from "@/app/component/site/AuthShell";
+import PasswordField from "@/app/component/site/PasswordField";
 import { supabase } from "@/app/lib/supabase";
 
 export default function ResetPasswordPage() {
@@ -29,7 +30,7 @@ export default function ResetPasswordPage() {
   return (
     <AuthShell title="Choose a new password">
       <form onSubmit={save} className="form-stack">
-        <label className="field">New password<input type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} /><small>At least 6 characters</small></label>
+        <PasswordField label="New password" value={password} onChange={setPassword} isNew />
         <div role="status">{error && <p className="msg bad">{error} <Link href="/login">Log in</Link></p>}</div>
         <button className="btn wide" disabled={busy}>{busy ? "Please wait…" : "Save password"}</button>
       </form>
