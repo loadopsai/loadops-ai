@@ -18,7 +18,7 @@ export default function HomePage() {
       <section className="hero home">
         <div className="home-say">
           <div className="badge"><span className="dot" />Route planner for truckers</div>
-          <h1>Know what you keep before you <em>take the load.</em></h1>
+          <h1>See your real <em>profit</em><br />before you drive</h1>
           <p className="hero-sub">Enter the pickup, the delivery and what it pays. Get your route, fuel cost, weather, truck stops and the profit left for you.</p>
           <div className="btn-row">
             <Link href="/signup" className="btn">Start Free Trial<LuArrowRight aria-hidden="true" /></Link>

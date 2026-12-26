@@ -85,7 +85,7 @@
 
 /* The home page's first screen */
 .lo .hero.home { display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr); gap: 56px; align-items: center; padding: 48px var(--side) 72px; text-align: left; }
-.lo .hero.home h1 { margin: 0 0 20px; font-size: clamp(2.4rem, 4.7vw, 4.1rem); line-height: 1.03; text-wrap: balance; }
+.lo .hero.home h1 { margin: 0 0 20px; font-size: clamp(2.1rem, 4.1vw, 3.6rem); line-height: 1.08; text-wrap: balance; }
 .lo .hero.home .hero-sub { max-width: 500px; margin: 0 0 30px; }
 .lo .hero.home .btn-row, .lo .hero.home .proof { justify-content: flex-start; }
 .lo .hero.home .proof span:first-child { padding-left: 0; }
