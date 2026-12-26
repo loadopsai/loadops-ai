@@ -554,7 +554,9 @@
   .lo .hero.home .proof { margin-top: 20px; }
   .lo .hero .btn { padding-inline: 20px; }
   .lo .check-load { border-radius: 20px; }
-  .lo .check-map { height: 240px; }
+  /* Google picks the zoom from the height, so a taller map on a phone cuts off both ends of the route. */
+  .lo .check-map { height: 260px; }
+  .lo .rp-body .map { width: calc(100% + 40px); height: 260px; margin: -18px -20px 0; border-radius: 0; }
   .lo .shot-screen { height: 356px; }
   .lo .bill-row, .lo .bill-end { padding-inline: 18px; gap: 12px; }
   .lo .policy-content { padding: 24px 20px; border-radius: 18px; }
