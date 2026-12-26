@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // This endpoint previously used OpenStreetMap Overpass, which frequently
@@ -215,6 +216,9 @@ function toStops(places: GooglePlace[], origin: { lat: number; lon: number }, ty
 // ---------- Route ----------
 
 export async function POST(req: NextRequest) {
+  const denied = await requirePlannerAccess(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json().catch(() => null);
     const pickup = body?.pickup;

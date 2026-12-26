@@ -3,11 +3,19 @@ import { createClient } from "@supabase/supabase-js";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
+// Every product sold, monthly and yearly. The plan names are the ones already
+// stored in the database: "basic" is Solo and "pro" is Fleet and dispatcher.
 const PRODUCT_PLAN_MAP: Record<string, string> = {
-  xobcwo: "basic",      // $19
-  hladv:  "pro",        // $49
-  thxap:  "enterprise", // $99
+  xobcwo: "basic",
+  xnfpl:  "basic",
+  hladv:  "pro",
+  espzjn: "pro",
+  thxap:  "enterprise",
+  ipjneh: "enterprise",
 };
+
+/** Gumroad may send a product as "abc" or as "https://name.gumroad.com/l/abc". */
+const permalinkId = (value: string) => value.split("?")[0].split("/").filter(Boolean).pop() ?? "";
 
 const GUMROAD_SALE_URL = "https://api.gumroad.com/v2/sales";
 const FETCH_TIMEOUT_MS = 10_000;
@@ -80,7 +88,7 @@ async function verifySaleWithGumroad(
 
   const sale = data.sale;
   const saleEmail = String(sale.email ?? "").toLowerCase().trim();
-  const salePermalink = String(sale.product_permalink ?? sale.permalink ?? "");
+  const salePermalink = permalinkId(String(sale.product_permalink ?? sale.permalink ?? ""));
 
   if (saleEmail !== expectedEmail) {
     throw new HttpError(403, "Sale email does not match the claimed purchaser");
@@ -103,18 +111,19 @@ export async function POST(req: NextRequest) {
     }
 
     const emailRaw     = body.get("email");
-    const permalink     = body.get("permalink");
+    const permalinkRaw  = body.get("permalink");
     const saleId        = body.get("sale_id");
     const refunded       = body.get("refunded");   // Gumroad sends "true"/"false" strings
     const chargebacked   = body.get("chargebacked");
 
-    if (typeof emailRaw !== "string" || typeof permalink !== "string" || typeof saleId !== "string") {
+    if (typeof emailRaw !== "string" || typeof permalinkRaw !== "string" || typeof saleId !== "string") {
       return NextResponse.json(
         { success: false, error: "Missing required fields: email, permalink, sale_id" },
         { status: 400 }
       );
     }
 
+    const permalink = permalinkId(permalinkRaw);
     const email = emailRaw.toLowerCase().trim();
     if (!isValidEmail(email)) {
       return NextResponse.json({ success: false, error: "Invalid email" }, { status: 400 });

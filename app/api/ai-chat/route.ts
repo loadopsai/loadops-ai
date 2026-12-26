@@ -1,10 +1,14 @@
 import OpenAI from "openai";
+import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
 export async function POST(req: Request) {
+  const denied = await requirePlannerAccess(req);
+  if (denied) return denied;
+
   try {
     console.log("========== AI CHAT REQUEST ==========");
 

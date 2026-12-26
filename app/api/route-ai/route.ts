@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
+import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -93,6 +94,9 @@ async function requestCompletion(openai: OpenAI, prompt: string, attempt = 1): P
 // ── Route ─────────────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
+  const denied = await requirePlannerAccess(req);
+  if (denied) return denied;
+
   try {
     const body = await req.json().catch(() => null);
     const prompt = body?.prompt;

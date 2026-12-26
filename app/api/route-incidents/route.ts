@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -110,6 +111,9 @@ function parseIncidents(data: TomTomIncidentDetailsResponse): TrafficIncident[] 
 // ── Route ─────────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
+  const denied = await requirePlannerAccess(req);
+  if (denied) return denied;
+
   try {
     const apiKey = process.env.TOMTOM_API_KEY;
     if (!apiKey) {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -283,6 +284,9 @@ function pruneCache() {
 // ── Handler ───────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
+  const denied = await requirePlannerAccess(req);
+  if (denied) return denied;
+
   try {
     // ── Parse & validate ──────────────────────────────────────────────────────
     let body: RequestBody;

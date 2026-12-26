@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 
 // ---------- Types ----------
 
@@ -51,6 +52,9 @@ function isValidCoordinate(value: unknown): value is number {
 // ---------- Route ----------
 
 export async function POST(req: NextRequest) {
+  const denied = await requirePlannerAccess(req);
+  if (denied) return denied;
+
   try {
     const apiKey = process.env.TOMTOM_API_KEY;
     if (!apiKey) {
