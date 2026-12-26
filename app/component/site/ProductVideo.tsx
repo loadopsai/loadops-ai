@@ -5,8 +5,13 @@ import { LuPause, LuPlay } from "react-icons/lu";
 
 const LABEL = "The route planner in use: a load is entered, then the plan shows the profit, the costs, the stops and the weather.";
 
-/** A silent recording of the planner. It loads and plays only while it is on screen. `screen` picks the computer or the phone recording. */
-export default function ProductVideo({ screen }: { screen: "computer" | "phone" }) {
+/** The computer recording, or the phone recording on small screens. */
+export default function ProductVideo() {
+  return <div className="videos"><Recording screen="computer" /><Recording screen="phone" /></div>;
+}
+
+/** A silent recording of the planner. It loads and plays only while it is on screen. */
+export function Recording({ screen }: { screen: "computer" | "phone" }) {
   const video = useRef<HTMLVideoElement>(null);
   const stopped = useRef(false);
   const [playing, setPlaying] = useState(false);

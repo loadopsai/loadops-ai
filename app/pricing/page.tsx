@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { LuArrowRight } from "react-icons/lu";
+import Image from "next/image";
+import { LuCloudSun, LuFuel, LuMap, LuWallet } from "react-icons/lu";
 import Faq from "@/app/component/site/Faq";
 import Plans from "@/app/component/site/Plans";
+import Points from "@/app/component/site/Points";
 import TrialBand from "@/app/component/site/TrialBand";
 import { FAQ } from "@/app/lib/faq";
+import planScreen from "@/app/screens/plan.webp";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -14,24 +16,30 @@ export const metadata: Metadata = {
 export default function PricingPage() {
   return (
     <div className="lo">
-      <section className="hero">
+      <section className="hero price-hero">
         <div className="badge green"><span className="dot" />Simple pricing</div>
         <h1>The full route planner,<br />from <em>$15 a month</em></h1>
         <p className="hero-sub">Start with 7 free days. Pay only if it helps you pick better loads.</p>
-        <div className="btn-row"><Link href="/signup" className="btn">Start Free Trial<LuArrowRight aria-hidden="true" /></Link></div>
-        <div className="proof"><span>No setup fee</span><span>No card for the trial</span><span>Cancel anytime</span></div>
-      </section>
-      <section className="sec alt">
-        <div className="sec-head center">
-          <div className="eyebrow">Plans</div>
-          <h2>Choose your <em>plan</em></h2>
-          <p className="sec-sub">Both plans include the full planner. The only difference is how many trucks you run.</p>
-        </div>
         <Plans />
-        <p className="fine" style={{ textAlign: "center" }}>Pay with the same email you use to log in, so your plan switches on by itself. Payments are handled by Gumroad.</p>
+        <div className="proof"><span><b>No</b> setup fee</span><span><b>No</b> card for the trial</span><span><b>Cancel</b> anytime</span></div>
+        <p className="fine">Pay with the same email you use to log in, so your plan switches on by itself. Payments are handled by Gumroad.</p>
+      </section>
+      <section className="sec alt split">
+        <div>
+          <div className="eyebrow">In both plans</div>
+          <h2>Everything you need <em>to check a load</em></h2>
+          <p className="sec-sub">The only difference between the plans is how many trucks you run.</p>
+          <Points items={[
+            { icon: <LuWallet />, title: "Profit for each trip", text: "What is left after fuel, tolls and your own truck costs." },
+            { icon: <LuMap />, title: "Route on Google Maps", text: "Miles, drive time and when you will need a break." },
+            { icon: <LuFuel />, title: "Stops along the way", text: "Truck stops, rest areas and places to eat, each with its mile." },
+            { icon: <LuCloudSun />, title: "Weather and traffic", text: "Weather at pickup and delivery, and traffic at pickup now." },
+          ]} />
+        </div>
+        <Image className="screen" src={planScreen} alt="A finished trip plan with miles, drive time, fuel cost, tolls and estimated profit" sizes="(max-width: 960px) 92vw, 600px" />
       </section>
       <section className="sec">
-        <div className="sec-head center">
+        <div className="sec-head">
           <div className="eyebrow">Questions</div>
           <h2>Before you <em>pay</em></h2>
         </div>

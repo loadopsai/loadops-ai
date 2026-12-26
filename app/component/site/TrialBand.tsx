@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { LuArrowRight } from "react-icons/lu";
-import ProductVideo from "./ProductVideo";
+import { Recording } from "./ProductVideo";
 
 export default function TrialBand() {
   return (
@@ -13,7 +13,7 @@ export default function TrialBand() {
           <Link href="/contact-us" className="btn ghost">Talk to Us</Link>
         </div>
       </div>
-      <ProductVideo screen="phone" />
+      <Recording screen="phone" />
     </section>
   );
 }

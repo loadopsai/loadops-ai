@@ -2,10 +2,10 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { LuArrowRight, LuCloudSun, LuRoute, LuTruck, LuUsers, LuWallet } from "react-icons/lu";
+import { LuArrowRight, LuTruck, LuUsers } from "react-icons/lu";
 import { useRouter, useSearchParams } from "next/navigation";
 import AuthShell from "@/app/component/site/AuthShell";
-import Points from "@/app/component/site/Points";
+import { Recording } from "@/app/component/site/ProductVideo";
 import { supabase } from "@/app/lib/supabase";
 
 type WithPixel = Window & { fbq?: (action: string, event: string) => void };
@@ -58,13 +58,9 @@ function SignupForm() {
   return (
     <AuthShell title="Start your free trial" note="Free for 7 days. No card needed." side={(
       <>
-        <h2>The smarter way<br />to plan <em>a trip</em></h2>
-        <p>Everything you need to know about a load, before you say yes.</p>
-        <Points items={[
-          { icon: <LuRoute />, title: "Route and drive time", text: "See the trip on a map, with miles, hours and breaks." },
-          { icon: <LuCloudSun />, title: "Weather and stops", text: "Weather at both ends, with fuel, rest and food along the route." },
-          { icon: <LuWallet />, title: "Fuel cost and profit", text: "Worked out from your own truck costs." },
-        ]} />
+        <h2>Know the profit<br /><em>before you say yes</em></h2>
+        <p>Enter a load. See the route, fuel cost, weather, stops and what is left for you.</p>
+        <Recording screen="computer" />
       </>
     )}>
       <form onSubmit={signUp} className="form-stack">

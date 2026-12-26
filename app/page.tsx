@@ -38,8 +38,7 @@ export default function HomePage() {
           <h2>See the whole drive <em>before you start the truck.</em></h2>
           <p className="sec-sub">Enter the load once. Your profit, costs, stops and weather are in one plan.</p>
         </div>
-        <ProductVideo screen="computer" />
-        <ProductVideo screen="phone" />
+        <ProductVideo />
       </section>
 
       <section className="sec">

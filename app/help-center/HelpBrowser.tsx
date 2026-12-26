@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { LuSearch } from "react-icons/lu";
+import { Recording } from "@/app/component/site/ProductVideo";
 
 export interface HelpSection { icon: React.ReactNode; title: string; items: { q: string; a: string }[] }
 
@@ -16,11 +18,14 @@ export default function HelpBrowser({ sections }: { sections: HelpSection[] }) {
 
   return (
     <>
-      <section className="hero left">
-        <div className="eyebrow">Support</div>
-        <h1>LoadOps AI <em>Help Center</em></h1>
-        <p className="hero-sub">Find answers about the planner, your trial and your account.</p>
-        <input className="search" type="search" aria-label="Search help" placeholder="Search all questions" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <section className="hero home help">
+        <div>
+          <div className="badge"><span className="dot" />Help Center</div>
+          <h1>How can we <em>help?</em></h1>
+          <p className="hero-sub">Find answers about the planner, your trial and your account.</p>
+          <label className="search"><LuSearch aria-hidden="true" /><input type="search" aria-label="Search help" placeholder="Search all questions" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+        </div>
+        <Recording screen="computer" />
       </section>
       <div className="cols">
         <div className="side">
@@ -35,7 +40,7 @@ export default function HelpBrowser({ sections }: { sections: HelpSection[] }) {
         </div>
         <div>
           <div aria-live="polite">
-            {shown.map((f) => <details key={f.q} className="qa"><summary>{f.q}</summary><p>{f.a}</p></details>)}
+            {shown.map((f, i) => <details key={f.q} className="qa" open={i === 0}><summary>{f.q}</summary><p>{f.a}</p></details>)}
             {shown.length === 0 && <p className="msg">Nothing found for “{search}”. Try another word, or send us a message.</p>}
           </div>
           <div className="darkbox" style={{ marginTop: 16 }}>

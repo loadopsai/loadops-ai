@@ -6,7 +6,6 @@ export default function AuthShell({ title, note, side, children }: { title: stri
         {side && <div className="auth-side">{side}</div>}
         <div className="auth-card">
           <div className="auth-head">
-            <div className="mark" aria-hidden="true">AI</div>
             <h1>{title}</h1>
             {note && <p>{note}</p>}
           </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { LuArrowRight, LuCreditCard, LuLightbulb, LuMail, LuRoute } from "react-icons/lu";
+import { LuArrowRight, LuLightbulb, LuMail, LuSend } from "react-icons/lu";
 
 export default function ContactPage() {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
@@ -28,14 +28,18 @@ export default function ContactPage() {
 
   return (
     <div className="lo">
-      <section className="hero left">
-        <div className="eyebrow">Get in touch</div>
-        <h1>Contact <em>LoadOps AI</em></h1>
-        <p className="hero-sub">Ask about the planner, your plan or your account. We reply within 1 business day.</p>
-      </section>
-      <div className="cols right">
-        <div className="box">
-          <div className="panel-head"><LuMail aria-hidden="true" />Send us a message</div>
+      <section className="hero home contact">
+        <div>
+          <div className="badge"><span className="dot" />We reply within 1 business day</div>
+          <h1>Questions?<br /><em>Write to us.</em></h1>
+          <p className="hero-sub">Ask about the planner, your plan or your account.</p>
+          <div className="contact-ways">
+            <a href="mailto:support@loadopsai.co"><i aria-hidden="true"><LuMail /></i><span><b>support@loadopsai.co</b>Email us from the address on your account</span></a>
+            <Link href="/help-center"><i aria-hidden="true"><LuLightbulb /></i><span><b>Help Center</b>Quick answers about trips, billing and your account</span></Link>
+          </div>
+        </div>
+        <div className="panel">
+          <div className="panel-head"><LuSend aria-hidden="true" />Send us a message</div>
           <form onSubmit={send} className="panel-body form-stack">
             <label className="field">Your name<input name="name" required maxLength={100} autoComplete="name" /></label>
             <label className="field">Your email<input name="email" type="email" required maxLength={200} autoComplete="email" /></label>
@@ -45,23 +49,10 @@ export default function ContactPage() {
               {status === "sent" && <p className="msg">Your message was sent. We will reply by email.</p>}
               {status === "failed" && <p className="msg bad">Your message was not sent. Please email support@loadopsai.co instead.</p>}
             </div>
-            <button className="btn" disabled={status === "sending"}>{status === "sending" ? "Sending…" : <>Send Message<LuArrowRight aria-hidden="true" /></>}</button>
+            <button className="btn wide" disabled={status === "sending"}>{status === "sending" ? "Sending…" : <>Send Message<LuArrowRight aria-hidden="true" /></>}</button>
           </form>
         </div>
-        <div className="side">
-          <div className="darkbox">
-            <h2>Email us</h2>
-            <p>For help with your account, plan or the planner.</p>
-            <a href="mailto:support@loadopsai.co">support@loadopsai.co</a>
-          </div>
-          <div className="box">
-            <div className="box-head">Quick links</div>
-            <Link className="box-row" href="/help-center"><span aria-hidden="true"><LuLightbulb /></span>Help Center</Link>
-            <Link className="box-row" href="/pricing"><span aria-hidden="true"><LuCreditCard /></span>Pricing</Link>
-            <Link className="box-row" href="/how-it-works"><span aria-hidden="true"><LuRoute /></span>How it works</Link>
-          </div>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
