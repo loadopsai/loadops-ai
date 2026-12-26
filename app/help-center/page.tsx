@@ -8,6 +8,7 @@ const SECTIONS: HelpSection[] = [
   { icon: "🗺️", title: "Using the planner", items: [
     { q: "How do I plan a trip?", a: "Open the route planner, enter the pickup, delivery and what the load pays, then press Plan this trip." },
     { q: "What are other truck costs per mile?", a: "Everything except fuel and tolls: insurance, truck payment, repairs, tires and your own pay. Add up a month of these costs and divide by the miles you drove that month." },
+    { q: "What does the mile number on a stop mean?", a: "It is how far into the trip the stop is, counted from your pickup. Always check that your truck can get in and park." },
     { q: "Why are tolls zero?", a: "The planner does not know your truck tolls. If your route has them, type the amount in and the profit updates." },
     FAQ.sources, FAQ.gps, FAQ.loadBoard,
   ] },

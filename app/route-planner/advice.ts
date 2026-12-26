@@ -1,5 +1,6 @@
 export interface RouteInfo {
   distanceMiles: number;
+  polyline: string;
   driveHours: number;
   driveHoursFormatted: string;
   origin?: { lat?: number; lon?: number };
@@ -15,8 +16,9 @@ export interface WeatherPoint {
 }
 
 export interface Weather { pickup: WeatherPoint | null; delivery: WeatherPoint | null }
-export interface Stop { name: string; distanceKm: number }
-export interface Stops { fuelStops: Stop[]; restStops: Stop[] }
+export interface Stop { name: string; address: string; mapUrl: string; mile: number }
+/** null means that kind of stop could not be checked. */
+export interface Stops { fuelStops: Stop[] | null; restStops: Stop[] | null; foodStops: Stop[] | null }
 export interface Traffic { currentSpeed: number; freeFlowSpeed: number; roadClosure: boolean }
 
 export interface LiveData {

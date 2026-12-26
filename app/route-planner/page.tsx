@@ -79,14 +79,15 @@ export default function RoutePlannerPage() {
 
     try {
       const { pickup, delivery } = trip;
-      const [route, weather, stops] = await Promise.all([
-        post<RouteInfo>("/api/google-route", { origin: pickup, destination: delivery }),
-        optional(post<Weather>("/api/route-weather", { pickup, delivery })),
-        optional(post<Stops>("/api/route-stops", { pickup })),
+      const weatherRequest = optional(post<Weather>("/api/route-weather", { pickup, delivery }));
+      const route = await post<RouteInfo>("/api/google-route", { origin: pickup, destination: delivery });
+      const [weather, stops, traffic] = await Promise.all([
+        weatherRequest,
+        optional(post<Stops>("/api/route-stops", { polyline: route.polyline, distanceMiles: route.distanceMiles })),
+        route.origin?.lat != null && route.origin?.lon != null
+          ? optional(post<Traffic>("/api/route-traffic", { lat: route.origin.lat, lon: route.origin.lon }))
+          : null,
       ]);
-      const traffic = route.origin?.lat != null && route.origin?.lon != null
-        ? await optional(post<Traffic>("/api/route-traffic", { lat: route.origin.lat, lon: route.origin.lon }))
-        : null;
       if (run.signal.aborted) return;
 
       const live = { route, weather, stops, traffic };
@@ -246,10 +247,12 @@ function Results({ result, inputs, truck, advice }: { result: Result; inputs: Tr
           </>
         ) : <p>Enter your miles per gallon to see the profit.</p>)}
         {tab === 3 && (
-          <div className="two">
-            <StopsCard title="⛽ Fuel near pickup" stops={stops?.fuelStops} />
-            <StopsCard title="🛏️ Rest areas near pickup" stops={stops?.restStops} />
-          </div>
+          <>
+            <p className="stops-note">Stops in the order you reach them. Tap a name to open it in Google Maps, and check that your truck can park there.</p>
+            <StopsCard title="⛽ Fuel and truck stops" stops={stops?.fuelStops} />
+            <StopsCard title="🛏️ Rest areas" stops={stops?.restStops} />
+            <StopsCard title="🍽️ Places to eat, rated 4 stars or more" stops={stops?.foodStops} />
+          </>
         )}
         {tab === 4 && (
           <>
@@ -297,13 +300,18 @@ function WeatherCard({ title, place, point }: { title: string; place: string; po
   );
 }
 
-function StopsCard({ title, stops }: { title: string; stops?: Stop[] }) {
+function StopsCard({ title, stops }: { title: string; stops?: Stop[] | null }) {
   return (
     <section className="stop-card">
       <h3>{title}</h3>
       {stops?.length ? (
-        <ul>{stops.slice(0, 5).map((s, i) => <li key={i}>{s.name}<span>{(s.distanceKm * 0.621371).toFixed(1)} mi</span></li>)}</ul>
-      ) : <p>{stops ? "None found within 30 miles." : "Not available right now."}</p>}
+        <ul>{stops.map((s) => (
+          <li key={s.mapUrl || `${s.name} ${s.mile}`}>
+            <span>Mile {s.mile.toLocaleString("en-US")}</span>
+            <div>{s.mapUrl ? <a href={s.mapUrl} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}<small>{s.address}</small></div>
+          </li>
+        ))}</ul>
+      ) : <p>{stops ? "None found close to this route." : "Not available right now."}</p>}
     </section>
   );
 }

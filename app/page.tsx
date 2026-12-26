@@ -9,7 +9,7 @@ const PLAN_PARTS = [
   { icon: "🌤️", tone: "amber", title: "Weather", text: "Weather at your pickup and your delivery, so you know what you are driving into." },
   { icon: "⛽", tone: "green", title: "Fuel cost", text: "Worked out from your miles per gallon and fuel price, and checked against your fuel budget." },
   { icon: "🛣️", tone: "purple", title: "Tolls", text: "Add your truck tolls and they are counted in the cost of the trip." },
-  { icon: "🛏️", tone: "", title: "Rest areas and fuel stops", text: "Places to stop near your pickup, and the breaks to plan for." },
+  { icon: "🛏️", tone: "", title: "Rest areas and fuel stops", text: "Truck stops, rest areas and places to eat along your route, mile by mile." },
   { icon: "💰", tone: "green", title: "Estimated profit", text: "What the load leaves you after fuel, tolls and your truck costs." },
 ];
 
@@ -90,7 +90,7 @@ export default function HomePage() {
               <h3>Built for truck owners</h3>
               <p>Check a load in the cab, before you call the broker back.</p>
             </div>
-            <ul className="ticks"><li>See profit before you accept</li><li>Know the weather at both ends</li><li>Find fuel and rest near pickup</li><li>Plan your breaks</li></ul>
+            <ul className="ticks"><li>See profit before you accept</li><li>Know the weather at both ends</li><li>Find fuel, rest and food on the way</li><li>Plan your breaks</li></ul>
             <div className="role-foot"><Link href="/signup?role=carrier" className="btn wide">Join as Carrier →</Link></div>
           </div>
           <div className="role purple">

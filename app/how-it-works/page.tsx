@@ -29,7 +29,7 @@ export default function HowItWorksPage() {
         <div className="cards">
           <div className="card"><div className="tile" aria-hidden="true">📍</div><h3>1. Enter the trip</h3><p>Add the pickup, delivery, truck type, load weight and fuel budget. Then add what the load pays.</p></div>
           <div className="card"><div className="tile green" aria-hidden="true">💰</div><h3>2. See the profit</h3><p>The planner finds the miles and works out your fuel, tolls and truck costs. You see what is left for you.</p></div>
-          <div className="card"><div className="tile purple" aria-hidden="true">🗺️</div><h3>3. Plan the drive</h3><p>Check the map, drive time, breaks and weather, with fuel stops and rest areas near your pickup.</p></div>
+          <div className="card"><div className="tile purple" aria-hidden="true">🗺️</div><h3>3. Plan the drive</h3><p>Check the map, drive time, breaks and weather, with fuel, rest areas and places to eat along the route.</p></div>
         </div>
       </section>
 

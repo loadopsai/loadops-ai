@@ -1,7 +1,7 @@
 export const FAQ = {
   sources: {
     q: "Where do the numbers come from?",
-    a: "Miles, drive time, fuel stops and rest areas come from Google. Weather comes from Open-Meteo and traffic from TomTom. Fuel cost and profit are worked out from the truck costs you enter, so they are estimates.",
+    a: "Miles, drive time, fuel stops, rest areas and places to eat come from Google. Weather comes from Open-Meteo and traffic from TomTom. Fuel cost and profit are worked out from the truck costs you enter, so they are estimates.",
   },
   loadBoard: {
     q: "Is this a load board?",

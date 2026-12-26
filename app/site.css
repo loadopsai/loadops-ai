@@ -339,8 +339,13 @@
 .lo .stop-card { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
 .lo .stop-card h3 { margin-bottom: 6px; font-size: 0.9rem; font-weight: 800; }
 .lo .stop-card ul { list-style: none; }
-.lo .stop-card li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 0.87rem; font-weight: 600; color: var(--txt2); }
-.lo .stop-card li span { white-space: nowrap; font-weight: 500; color: var(--txt4); }
+.lo .stop-card + .stop-card { margin-top: 12px; }
+.lo .stop-card li { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 0.9rem; font-weight: 600; color: var(--txt2); }
+.lo .stop-card li span { flex: 0 0 86px; padding: 3px 0; border-radius: 6px; background: var(--blue-l); font-size: 0.78rem; font-weight: 700; text-align: center; color: var(--blue); }
+.lo .stop-card li a { color: inherit; text-decoration: underline; text-decoration-color: var(--border2); text-underline-offset: 3px; }
+.lo .stop-card li a:hover { color: var(--blue); }
+.lo .stop-card li small { display: block; font-size: 0.8rem; font-weight: 500; color: var(--txt4); }
+.lo .stops-note { margin-bottom: 14px; font-size: 0.88rem; color: var(--txt3); }
 .lo .stop-card p { font-size: 0.86rem; color: var(--txt4); }
 .lo .map { display: block; width: 100%; height: 440px; border: 0; border-radius: 10px; background: var(--bg2); }
 .lo .rp-empty { margin: 18px; min-height: 420px; padding: 40px; border: 1.5px dashed var(--border2); border-radius: 10px; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }

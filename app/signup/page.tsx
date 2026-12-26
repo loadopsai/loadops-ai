@@ -61,7 +61,7 @@ function SignupForm() {
         <p>Everything you need to know about a load, before you say yes.</p>
         <Points items={[
           { icon: "🗺️", title: "Route and drive time", text: "See the trip on a map, with miles, hours and breaks." },
-          { icon: "🌤️", title: "Weather and stops", text: "Weather at both ends, with fuel and rest near your pickup." },
+          { icon: "🌤️", title: "Weather and stops", text: "Weather at both ends, with fuel, rest and food along the route." },
           { icon: "💰", title: "Fuel cost and profit", text: "Worked out from your own truck costs." },
         ]} />
       </>
