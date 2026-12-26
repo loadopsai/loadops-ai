@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { LuArrowRight, LuRoute, LuWallet } from "react-icons/lu";
 import { useRouter } from "next/navigation";
 import AuthShell from "@/app/component/site/AuthShell";
 import Points from "@/app/component/site/Points";
@@ -41,8 +42,8 @@ export default function LoginPage() {
         <h2>Welcome back to<br /><em>LoadOps AI</em></h2>
         <p>Your planner is ready for the next load.</p>
         <Points items={[
-          { icon: "🗺️", title: "Plan a trip", text: "Route, drive time, weather and stops in one place." },
-          { icon: "💰", title: "Check the profit", text: "See what a load leaves you before you take it." },
+          { icon: <LuRoute />, title: "Plan a trip", text: "Route, drive time, weather and stops in one place." },
+          { icon: <LuWallet />, title: "Check the profit", text: "See what a load leaves you before you take it." },
         ]} />
       </>
     )}>
@@ -51,7 +52,7 @@ export default function LoginPage() {
         <label className="field">Password<input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
         <button type="button" className="link" onClick={forgot} disabled={busy}>Forgot password?</button>
         <div role="status">{note && <p className={`msg${note.bad ? " bad" : ""}`}>{note.text}</p>}</div>
-        <button className="btn wide" disabled={busy}>{busy ? "Please wait…" : "Log In →"}</button>
+        <button className="btn wide" disabled={busy}>{busy ? "Please wait…" : <>Log In<LuArrowRight aria-hidden="true" /></>}</button>
       </form>
       <p className="auth-swap">New here? <Link href="/signup">Start your free trial →</Link></p>
     </AuthShell>

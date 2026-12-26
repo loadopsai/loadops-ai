@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { LuArrowRight, LuCreditCard, LuLightbulb, LuMail, LuRoute } from "react-icons/lu";
 
 export default function ContactPage() {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "failed">("idle");
@@ -34,7 +35,7 @@ export default function ContactPage() {
       </section>
       <div className="cols right">
         <div className="box">
-          <div className="panel-head">✉️ Send us a message</div>
+          <div className="panel-head"><LuMail aria-hidden="true" />Send us a message</div>
           <form onSubmit={send} className="panel-body form-stack">
             <label className="field">Your name<input name="name" required maxLength={100} autoComplete="name" /></label>
             <label className="field">Your email<input name="email" type="email" required maxLength={200} autoComplete="email" /></label>
@@ -44,7 +45,7 @@ export default function ContactPage() {
               {status === "sent" && <p className="msg">Your message was sent. We will reply by email.</p>}
               {status === "failed" && <p className="msg bad">Your message was not sent. Please email support@loadopsai.co instead.</p>}
             </div>
-            <button className="btn" disabled={status === "sending"}>{status === "sending" ? "Sending…" : "Send Message →"}</button>
+            <button className="btn" disabled={status === "sending"}>{status === "sending" ? "Sending…" : <>Send Message<LuArrowRight aria-hidden="true" /></>}</button>
           </form>
         </div>
         <div className="side">
@@ -55,9 +56,9 @@ export default function ContactPage() {
           </div>
           <div className="box">
             <div className="box-head">Quick links</div>
-            <Link className="box-row" href="/help-center"><span aria-hidden="true">💡</span>Help Center</Link>
-            <Link className="box-row" href="/pricing"><span aria-hidden="true">💳</span>Pricing</Link>
-            <Link className="box-row" href="/how-it-works"><span aria-hidden="true">🗺️</span>How it works</Link>
+            <Link className="box-row" href="/help-center"><span aria-hidden="true"><LuLightbulb /></span>Help Center</Link>
+            <Link className="box-row" href="/pricing"><span aria-hidden="true"><LuCreditCard /></span>Pricing</Link>
+            <Link className="box-row" href="/how-it-works"><span aria-hidden="true"><LuRoute /></span>How it works</Link>
           </div>
         </div>
       </div>

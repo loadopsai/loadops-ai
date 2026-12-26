@@ -1,4 +1,4 @@
-export default function Points({ items }: { items: { icon: string; title: string; text: string }[] }) {
+export default function Points({ items }: { items: { icon: React.ReactNode; title: string; text: string }[] }) {
   return (
     <div className="points">
       {items.map((p) => (

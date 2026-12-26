@@ -1,5 +1,6 @@
 "use client";
 
+import { LuBanknote } from "react-icons/lu";
 import { useState } from "react";
 import ProfitLines from "./ProfitLines";
 import { calcProfit, toNumber } from "@/app/lib/profit";
@@ -30,7 +31,7 @@ export default function ProfitCalculator() {
 
   return (
     <div className="panel" id="calculator">
-      <div className="panel-head">💵 Profit calculator <small>Example. Change any number.</small></div>
+      <div className="panel-head"><LuBanknote aria-hidden="true" />Profit calculator <small>Example. Change any number.</small></div>
       <div className="panel-body">
         <div className="fields">
           {FIELDS.map(([key, label]) => (

@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { LuArrowRight, LuBanknote, LuBedDouble, LuClock, LuCloudSun, LuCoffee, LuFlag, LuFuel, LuLayoutDashboard, LuLightbulb, LuMap, LuMapPin, LuMilestone, LuRuler, LuSparkles, LuTrafficCone, LuUndo2, LuUtensils, LuWallet } from "react-icons/lu";
 import AuthShell from "@/app/component/site/AuthShell";
 import Plans from "@/app/component/site/Plans";
 import ProfitLines from "@/app/component/site/ProfitLines";
+import TripMap from "@/app/component/site/TripMap";
 import { calcProfit, toNumber, usd, usdPerMile } from "@/app/lib/profit";
 import { supabase } from "@/app/lib/supabase";
 import { usePlan } from "@/app/lib/usePlan";
@@ -115,7 +117,7 @@ export default function RoutePlannerPage() {
   if (!user) {
     return (
       <AuthShell title="Log in to plan a trip" note="Your route, weather, stops, fuel cost and profit in one plan.">
-        <Link href="/login" className="btn wide">Log In →</Link>
+        <Link href="/login" className="btn wide">Log In<LuArrowRight aria-hidden="true" /></Link>
         <p className="auth-swap">New here? <Link href="/signup">Start your 7-day free trial →</Link></p>
       </AuthShell>
     );
@@ -151,8 +153,8 @@ export default function RoutePlannerPage() {
         <form onSubmit={plan} className="panel rp-form">
           <fieldset>
             <legend>The load</legend>
-            <label className="field full">📍 Pickup<input required minLength={3} placeholder="Dallas, TX" {...field("pickup")} /></label>
-            <label className="field full">🏁 Delivery<input required minLength={3} placeholder="Atlanta, GA" {...field("delivery")} /></label>
+            <label className="field full"><span><LuMapPin aria-hidden="true" />Pickup</span><input required minLength={3} placeholder="Dallas, TX" {...field("pickup")} /></label>
+            <label className="field full"><span><LuFlag aria-hidden="true" />Delivery</span><input required minLength={3} placeholder="Atlanta, GA" {...field("delivery")} /></label>
             <label className="field">Truck type<select {...field("equipment")}>{EQUIPMENT.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="field">Weight (lbs)<input {...number} placeholder="44000" {...field("weight")} /></label>
             <label className="field">Load pays ($)<input required {...number} placeholder="2400" {...field("rate")} /></label>
@@ -168,7 +170,7 @@ export default function RoutePlannerPage() {
           </fieldset>
           <div className="rp-foot">
             <div role="status">{error && <p className="msg bad">{error}</p>}</div>
-            <button className="btn wide" disabled={busy}>{busy ? "Planning…" : "Plan This Trip →"}</button>
+            <button className="btn wide" disabled={busy}>{busy ? "Planning…" : <>Plan This Trip<LuArrowRight aria-hidden="true" /></>}</button>
           </div>
         </form>
 
@@ -187,7 +189,7 @@ export default function RoutePlannerPage() {
             ) : result ? (
               <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} advice={advice} />
             ) : (
-              <div className="rp-empty"><i aria-hidden="true">🗺️</i><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
+              <div className="rp-empty"><TripMap plain /><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
             )}
           </div>
         </div>
@@ -196,7 +198,7 @@ export default function RoutePlannerPage() {
   );
 }
 
-const TABS = ["📊 Overview", "🗺️ Map", "💵 Profit", "🛏️ Stops", "🌤️ Weather"];
+const TABS = [[LuLayoutDashboard, "Overview"], [LuMap, "Map"], [LuBanknote, "Profit"], [LuBedDouble, "Stops"], [LuCloudSun, "Weather"]] as const;
 
 function Results({ result, inputs, truck, advice }: { result: Result; inputs: Trip; truck: typeof START_TRUCK; advice: Advice | "loading" | "failed" | null }) {
   const [tab, setTab] = useState(0);
@@ -211,36 +213,36 @@ function Results({ result, inputs, truck, advice }: { result: Result; inputs: Tr
   return (
     <>
       <div className="tabs" role="tablist" aria-label="Trip plan">
-        {TABS.map((name, i) => <button key={name} type="button" role="tab" aria-selected={tab === i} aria-controls="trip-panel" onClick={() => setTab(i)}>{name}</button>)}
+        {TABS.map(([Icon, name], i) => <button key={name} type="button" role="tab" aria-selected={tab === i} aria-controls="trip-panel" onClick={() => setTab(i)}><Icon aria-hidden="true" />{name}</button>)}
       </div>
       <div className="rp-body" id="trip-panel" role="tabpanel">
         {tab === 0 && (
           <>
             <div className="metrics">
-              <Metric icon="📏" value={`${route.distanceMiles.toLocaleString("en-US")} mi`} label="Loaded miles" />
-              <Metric icon="⏱️" value={route.driveHoursFormatted} label="Drive time by car" />
-              <Metric icon="⛽" value={profit ? usd(profit.fuel) : "–"} label="Fuel cost" />
-              <Metric icon="🛣️" value={usd(toNumber(inputs.tolls))} label="Tolls you entered" />
-              <Metric icon="💵" value={profit ? usdPerMile(toNumber(inputs.rate) / profit.totalMiles) : "–"} label="Load pays per mile" />
-              <Metric icon="💰" value={profit ? usd(profit.profit) : "–"} label="Estimated profit" tone={!profit ? "" : profit.profit < 0 ? "bad" : "good"} />
+              <Metric icon={<LuRuler />} value={`${route.distanceMiles.toLocaleString("en-US")} mi`} label="Loaded miles" />
+              <Metric icon={<LuClock />} value={route.driveHoursFormatted} label="Drive time by car" />
+              <Metric icon={<LuFuel />} value={profit ? usd(profit.fuel) : "–"} label="Fuel cost" />
+              <Metric icon={<LuMilestone />} value={usd(toNumber(inputs.tolls))} label="Tolls you entered" />
+              <Metric icon={<LuBanknote />} value={profit ? usdPerMile(toNumber(inputs.rate) / profit.totalMiles) : "–"} label="Load pays per mile" />
+              <Metric icon={<LuWallet />} value={profit ? usd(profit.profit) : "–"} label="Estimated profit" tone={!profit ? "" : profit.profit < 0 ? "bad" : "good"} />
             </div>
             {profit && <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />}
             <div className="advice">
-              <small>🤖 AI trip advice</small>
+              <small><LuSparkles aria-hidden="true" />AI trip advice</small>
               <p>{advice === "loading" ? "Writing advice for this trip…" : tips ? String(tips.recommendation) : "Advice is not available right now. The rest of your plan is complete."}</p>
             </div>
-            {tips?.best_depart_time && <Info icon="🕐" title="When to leave">{String(tips.best_depart_time)}</Info>}
-            <Info icon="🛑" title="Breaks" tone="amber">{route.compliance.hosWarningMessage} A truck is slower than a car, so allow extra time.</Info>
-            {tips?.fuel_tip && <Info icon="💡" title="Saving fuel" tone="green">{String(tips.fuel_tip)}</Info>}
-            {tips?.backhaul && <Info icon="↩️" title="Finding a load back" tone="purple">{String(tips.backhaul)}</Info>}
+            {tips?.best_depart_time && <Info icon={<LuClock />} title="When to leave">{String(tips.best_depart_time)}</Info>}
+            <Info icon={<LuCoffee />} title="Breaks" tone="amber">{route.compliance.hosWarningMessage} A truck is slower than a car, so allow extra time.</Info>
+            {tips?.fuel_tip && <Info icon={<LuLightbulb />} title="Saving fuel" tone="green">{String(tips.fuel_tip)}</Info>}
+            {tips?.backhaul && <Info icon={<LuUndo2 />} title="Finding a load back" tone="purple">{String(tips.backhaul)}</Info>}
           </>
         )}
         {tab === 1 && <iframe className="map" title={`Map from ${trip.pickup} to ${trip.delivery}`} src={`https://www.google.com/maps?q=${encodeURIComponent(trip.pickup)}+to+${encodeURIComponent(trip.delivery)}&output=embed`} />}
         {tab === 2 && (profit ? (
           <>
             <div className="two">
-              <Metric icon="💵" value={usd(toNumber(inputs.rate))} label="Load pays" />
-              <Metric icon="💰" value={usd(profit.profit)} label="Estimated profit" tone={profit.profit < 0 ? "bad" : "good"} />
+              <Metric icon={<LuBanknote />} value={usd(toNumber(inputs.rate))} label="Load pays" />
+              <Metric icon={<LuWallet />} value={usd(profit.profit)} label="Estimated profit" tone={profit.profit < 0 ? "bad" : "good"} />
             </div>
             <ProfitLines trip={profit} />
             <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />
@@ -249,9 +251,9 @@ function Results({ result, inputs, truck, advice }: { result: Result; inputs: Tr
         {tab === 3 && (
           <>
             <p className="stops-note">Stops in the order you reach them. Tap a name to open it in Google Maps, and check that your truck can park there.</p>
-            <StopsCard title="⛽ Fuel and truck stops" stops={stops?.fuelStops} />
-            <StopsCard title="🛏️ Rest areas" stops={stops?.restStops} />
-            <StopsCard title="🍽️ Places to eat, rated 4 stars or more" stops={stops?.foodStops} />
+            <StopsCard icon={<LuFuel />} title="Fuel and truck stops" stops={stops?.fuelStops} />
+            <StopsCard icon={<LuBedDouble />} title="Rest areas" stops={stops?.restStops} />
+            <StopsCard icon={<LuUtensils />} title="Places to eat, rated 4 stars or more" stops={stops?.foodStops} />
           </>
         )}
         {tab === 4 && (
@@ -260,7 +262,7 @@ function Results({ result, inputs, truck, advice }: { result: Result; inputs: Tr
               <WeatherCard title="Pickup" place={trip.pickup} point={weather?.pickup} />
               <WeatherCard title="Delivery" place={trip.delivery} point={weather?.delivery} />
             </div>
-            <Info icon="🚦" title="Traffic at pickup now" tone={traffic?.roadClosure ? "red" : "amber"}>
+            <Info icon={<LuTrafficCone />} title="Traffic at pickup now" tone={traffic?.roadClosure ? "red" : "amber"}>
               {!traffic ? "Not available right now." : traffic.roadClosure ? "The road is closed. Check another way in." : `${milesFromKm(traffic.currentSpeed)} mph. It is ${milesFromKm(traffic.freeFlowSpeed)} mph when the road is clear.`}
             </Info>
           </>
@@ -271,11 +273,11 @@ function Results({ result, inputs, truck, advice }: { result: Result; inputs: Tr
   );
 }
 
-function Metric({ icon, value, label, tone = "" }: { icon: string; value: string; label: string; tone?: string }) {
+function Metric({ icon, value, label, tone = "" }: { icon: React.ReactNode; value: string; label: string; tone?: string }) {
   return <div className={`metric ${tone}`}><i aria-hidden="true">{icon}</i><b>{value}</b><span>{label}</span></div>;
 }
 
-function Info({ icon, title, tone = "", children }: { icon: string; title: string; tone?: string; children: React.ReactNode }) {
+function Info({ icon, title, tone = "", children }: { icon: React.ReactNode; title: string; tone?: string; children: React.ReactNode }) {
   return <div className={`info ${tone}`}><i aria-hidden="true">{icon}</i><div><h3>{title}</h3><p>{children}</p></div></div>;
 }
 
@@ -283,13 +285,13 @@ function FuelBudget({ fuel, budget }: { fuel: number; budget: number }) {
   if (!budget) return null;
   const over = fuel - Math.round(budget);
   return over > 0
-    ? <Info icon="⛽" title="Fuel budget" tone="red">This trip needs about {usd(over)} more than your {usd(budget)} fuel budget.</Info>
-    : <Info icon="⛽" title="Fuel budget" tone="green">Fuel fits your {usd(budget)} budget, with about {usd(-over)} left.</Info>;
+    ? <Info icon={<LuFuel />} title="Fuel budget" tone="red">This trip needs about {usd(over)} more than your {usd(budget)} fuel budget.</Info>
+    : <Info icon={<LuFuel />} title="Fuel budget" tone="green">Fuel fits your {usd(budget)} budget, with about {usd(-over)} left.</Info>;
 }
 
 function WeatherCard({ title, place, point }: { title: string; place: string; point?: WeatherPoint | null }) {
   return (
-    <Info icon="🌤️" title={`${title}: ${place}`} tone={point?.alert ? "red" : ""}>
+    <Info icon={<LuCloudSun />} title={`${title}: ${place}`} tone={point?.alert ? "red" : ""}>
       {point ? (
         <>
           {point.condition}{point.tempF != null && `, ${Math.round(point.tempF)}°F`}{point.windMph != null && `, wind ${Math.round(point.windMph)} mph`}
@@ -300,10 +302,10 @@ function WeatherCard({ title, place, point }: { title: string; place: string; po
   );
 }
 
-function StopsCard({ title, stops }: { title: string; stops?: Stop[] | null }) {
+function StopsCard({ icon, title, stops }: { icon: React.ReactNode; title: string; stops?: Stop[] | null }) {
   return (
     <section className="stop-card">
-      <h3>{title}</h3>
+      <h3>{icon}{title}</h3>
       {stops?.length ? (
         <ul>{stops.map((s) => (
           <li key={s.mapUrl || `${s.name} ${s.mile}`}>

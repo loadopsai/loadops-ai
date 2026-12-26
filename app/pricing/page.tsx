@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LuArrowRight } from "react-icons/lu";
 import Faq from "@/app/component/site/Faq";
 import Plans from "@/app/component/site/Plans";
 import TrialBand from "@/app/component/site/TrialBand";
@@ -17,7 +18,7 @@ export default function PricingPage() {
         <div className="badge green"><span className="dot" />Simple pricing</div>
         <h1>The full route planner,<br />from <em>$15 a month</em></h1>
         <p className="hero-sub">Start with 7 free days. Pay only if it helps you pick better loads.</p>
-        <div className="btn-row"><Link href="/signup" className="btn">Start Free Trial →</Link></div>
+        <div className="btn-row"><Link href="/signup" className="btn">Start Free Trial<LuArrowRight aria-hidden="true" /></Link></div>
         <div className="proof"><span>No setup fee</span><span>No card for the trial</span><span>Cancel anytime</span></div>
       </section>
       <section className="sec alt">

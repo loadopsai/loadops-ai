@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { LuArrowRight } from "react-icons/lu";
 import AuthShell from "@/app/component/site/AuthShell";
 import { supabase } from "@/app/lib/supabase";
 
@@ -22,7 +23,7 @@ export default function ResetPasswordPage() {
   };
 
   if (done) {
-    return <AuthShell title="Password changed"><Link href="/route-planner" className="btn wide">Open the route planner →</Link></AuthShell>;
+    return <AuthShell title="Password changed"><Link href="/route-planner" className="btn wide">Open the route planner<LuArrowRight aria-hidden="true" /></Link></AuthShell>;
   }
 
   return (
