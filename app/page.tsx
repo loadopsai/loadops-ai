@@ -88,7 +88,7 @@ export default function HomePage() {
               <p>Show your carriers what a load leaves them.</p>
               <div className="price"><b>${FLEET.monthly.price}</b> a month for up to 5 trucks</div>
             </div>
-            <ul className="ticks"><li>Check loads for up to 5 trucks</li><li>Compare loads on real numbers</li><li>Send drivers out prepared</li><li>Works for 9 truck types</li></ul>
+            <ul className="ticks"><li>Save up to 5 trucks</li><li>See which truck earns the most</li><li>Send the trip to your driver</li><li>Works for 9 truck types</li></ul>
             <div className="role-foot"><Link href="/signup?role=dispatcher" className="btn wide purple">Join as Dispatcher<LuArrowRight aria-hidden="true" /></Link></div>
           </div>
         </div>

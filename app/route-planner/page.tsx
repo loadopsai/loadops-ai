@@ -2,31 +2,66 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LuArrowRight, LuBanknote, LuBedDouble, LuClock, LuCloudSun, LuCoffee, LuFlag, LuFuel, LuLayoutDashboard, LuLightbulb, LuMap, LuMapPin, LuMilestone, LuRuler, LuSparkles, LuTrafficCone, LuUndo2, LuUtensils, LuWallet } from "react-icons/lu";
+import { LuArrowRight, LuBanknote, LuBedDouble, LuClock, LuCloudSun, LuCoffee, LuFlag, LuFuel, LuLayoutDashboard, LuLightbulb, LuMap, LuMapPin, LuMilestone, LuRuler, LuSparkles, LuSend, LuTrafficCone, LuTruck, LuLock, LuUndo2, LuUtensils, LuWallet } from "react-icons/lu";
 import AuthShell from "@/app/component/site/AuthShell";
 import Plans from "@/app/component/site/Plans";
 import ProfitLines from "@/app/component/site/ProfitLines";
 import { routeMapUrl } from "@/app/lib/mapEmbed";
 import { calcProfit, toNumber, usd, usdPerMile } from "@/app/lib/profit";
 import { supabase } from "@/app/lib/supabase";
+import { readGarage, saveGarage, TRUCK_TYPES, type Garage, type Truck } from "@/app/lib/trucks";
+import type { User } from "@supabase/supabase-js";
 import { usePlan } from "@/app/lib/usePlan";
 import { buildAdvicePrompt, type Advice, type LiveData, type RouteInfo, type Stop, type Stops, type Traffic, type Weather, type WeatherPoint } from "./advice";
+import DriverMessage, { driverText } from "./DriverMessage";
+import TruckCompare from "./TruckCompare";
+import TruckForm from "./TruckForm";
 
-const EQUIPMENT = ["Dry Van", "Reefer", "Flatbed", "Step Deck", "Box Truck", "Sprinter/Cargo Van", "HotShot", "Tanker", "Power Only"];
-const TRUCK_KEY = "loadops-truck";
-const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight: "", fuelBudget: "", equipment: EQUIPMENT[0], tolls: "" };
-// Starting points only. Drivers replace these with their own numbers.
-const START_TRUCK = { mpg: "6.5", fuelPrice: "3.75", otherPerMile: "0.95" };
+const SAVE_AFTER_MS = 700;
+const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight: "", fuelBudget: "", tolls: "" };
 
 type Trip = typeof START_TRIP;
-interface Result { trip: Trip; live: LiveData }
+interface Result { trip: Trip & { equipment: string }; live: LiveData }
 
 const milesFromKm = (km: number) => Math.round(km * 0.621371);
 
 export default function RoutePlannerPage() {
-  const { user, canUseRoutePlanner, trialEndsAt, loading } = usePlan();
+  const { user, canUseRoutePlanner, hasFleet, trialEndsAt, loading } = usePlan();
+
+  if (loading) return <div className="lo"><div className="rp" /></div>;
+
+  if (!user) {
+    return (
+      <AuthShell title="Log in to plan a trip" note="Your route, weather, stops, fuel cost and profit in one plan.">
+        <Link href="/login" className="btn wide">Log In<LuArrowRight aria-hidden="true" /></Link>
+        <p className="auth-swap">New here? <Link href="/signup">Start your 7-day free trial →</Link></p>
+      </AuthShell>
+    );
+  }
+
+  if (!canUseRoutePlanner) {
+    return (
+      <div className="lo"><section className="sec alt">
+        <div className="sec-head center">
+          <div className="eyebrow">Your trial or plan has ended</div>
+          <h2>Choose a plan to <em>keep planning trips</em></h2>
+          <p className="sec-sub">Pay with <strong>{user.email}</strong> so your plan switches on by itself.</p>
+        </div>
+        <Plans />
+      </section></div>
+    );
+  }
+
+  return <Planner user={user} hasFleet={hasFleet} trialEndsAt={trialEndsAt} />;
+}
+
+function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolean; trialEndsAt: Date | null }) {
   const [trip, setTrip] = useState(START_TRIP);
-  const [truck, setTruck] = useState(START_TRUCK);
+  const [garage, setGarage] = useState(() => readGarage(user));
+  const [truckId, setTruckId] = useState(garage.trucks[0].id);
+  const [saveNote, setSaveNote] = useState("");
+  const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const truck = (hasFleet && garage.trucks.find((t) => t.id === truckId)) || garage.trucks[0];
   const [result, setResult] = useState<Result | null>(null);
   const [advice, setAdvice] = useState<Advice | "loading" | "failed" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,20 +74,20 @@ export default function RoutePlannerPage() {
     if (result && window.innerWidth <= 960) resultsRef.current?.scrollIntoView();
   }, [result]);
 
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(TRUCK_KEY) ?? "null");
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- the browser's storage can only be read after the first draw
-      if (saved) setTruck({ ...START_TRUCK, ...saved });
-    } catch { /* no saved truck costs */ }
-    return () => current.current?.abort();
-  }, []);
+  useEffect(() => () => current.current?.abort(), []);
 
-  const changeTruck = (key: keyof typeof START_TRUCK, value: string) => {
-    const next = { ...truck, [key]: value };
-    setTruck(next);
-    try { localStorage.setItem(TRUCK_KEY, JSON.stringify(next)); } catch { /* storage is off */ }
+  const changeGarage = (next: Garage) => {
+    setGarage(next);
+    setSaveNote("Saving…");
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      saveGarage(next).then(() => setSaveNote("Saved to your account."), (err) => {
+        console.warn("Trucks were not saved:", err);
+        setSaveNote("Not saved. Check your connection and change a number to try again.");
+      });
+    }, SAVE_AFTER_MS);
   };
+  const changeType = (type: string) => changeGarage({ ...garage, trucks: garage.trucks.map((t) => (t.id === truck.id ? { ...t, type } : t)) });
 
   const plan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -81,6 +116,7 @@ export default function RoutePlannerPage() {
 
     try {
       const { pickup, delivery } = trip;
+      const planned = { ...trip, equipment: truck.type };
       const weatherRequest = optional(post<Weather>("/api/route-weather", { pickup, delivery }));
       const route = await post<RouteInfo>("/api/google-route", { origin: pickup, destination: delivery });
       const [weather, stops, traffic] = await Promise.all([
@@ -93,12 +129,12 @@ export default function RoutePlannerPage() {
       if (run.signal.aborted) return;
 
       const live = { route, weather, stops, traffic };
-      setResult({ trip, live });
+      setResult({ trip: planned, live });
       setAdvice("loading");
       setBusy(false);
 
       try {
-        const { result: text } = await post<{ result: string }>("/api/route-ai", { prompt: buildAdvicePrompt(trip, live) });
+        const { result: text } = await post<{ result: string }>("/api/route-ai", { prompt: buildAdvicePrompt(planned, live) });
         if (!run.signal.aborted) setAdvice(JSON.parse(text));
       } catch (err) {
         if (run.signal.aborted) return;
@@ -112,31 +148,7 @@ export default function RoutePlannerPage() {
     }
   };
 
-  if (loading) return <div className="lo"><div className="rp" /></div>;
-
-  if (!user) {
-    return (
-      <AuthShell title="Log in to plan a trip" note="Your route, weather, stops, fuel cost and profit in one plan.">
-        <Link href="/login" className="btn wide">Log In<LuArrowRight aria-hidden="true" /></Link>
-        <p className="auth-swap">New here? <Link href="/signup">Start your 7-day free trial →</Link></p>
-      </AuthShell>
-    );
-  }
-
-  if (!canUseRoutePlanner) {
-    return (
-      <div className="lo"><section className="sec alt">
-        <div className="sec-head center">
-          <div className="eyebrow">Your free trial has ended</div>
-          <h2>Choose a plan to <em>keep planning trips</em></h2>
-          <p className="sec-sub">Pay with <strong>{user.email}</strong> so your plan switches on by itself.</p>
-        </div>
-        <Plans />
-      </section></div>
-    );
-  }
-
-  const field = (key: keyof Trip) => ({ value: trip[key], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setTrip({ ...trip, [key]: e.target.value }) });
+  const field = (key: keyof Trip) => ({ value: trip[key], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setTrip({ ...trip, [key]: e.target.value }) });
   const number = { type: "number", inputMode: "decimal", min: "0", step: "any" } as const;
 
   return (
@@ -147,7 +159,7 @@ export default function RoutePlannerPage() {
           <h1>Plan your <em>next trip</em></h1>
           <p>Enter the load and your truck. Get the route, weather, stops, fuel cost and profit.</p>
         </div>
-        {trialEndsAt && <div className="trial">Your free trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. <Link href="/pricing">See plans</Link></div>}
+        {trialEndsAt && <div className="trial">Your free trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. It includes everything in Fleet. <Link href="/pricing">See plans</Link></div>}
       </div>
       <div className="rp-grid">
         <form onSubmit={plan} className="panel rp-form">
@@ -155,19 +167,14 @@ export default function RoutePlannerPage() {
             <legend>The load</legend>
             <label className="field full"><span><LuMapPin aria-hidden="true" />Pickup</span><input required minLength={3} placeholder="Dallas, TX" {...field("pickup")} /></label>
             <label className="field full"><span><LuFlag aria-hidden="true" />Delivery</span><input required minLength={3} placeholder="Atlanta, GA" {...field("delivery")} /></label>
-            <label className="field">Truck type<select {...field("equipment")}>{EQUIPMENT.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="field">Truck type<select value={truck.type} onChange={(e) => changeType(e.target.value)}>{TRUCK_TYPES.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="field">Weight (lbs)<input {...number} placeholder="44000" {...field("weight")} /></label>
             <label className="field">Load pays ($)<input required {...number} placeholder="2400" {...field("rate")} /></label>
             <label className="field">Fuel budget ($)<input {...number} placeholder="800" {...field("fuelBudget")} /></label>
             <label className="field">Empty miles<input {...number} placeholder="0" {...field("emptyMiles")} /></label>
             <label className="field">Tolls ($)<input {...number} placeholder="0" {...field("tolls")} /></label>
           </fieldset>
-          <fieldset>
-            <legend>Your truck costs</legend>
-            <label className="field">Miles / gallon<input required {...number} value={truck.mpg} onChange={(e) => changeTruck("mpg", e.target.value)} /></label>
-            <label className="field">Fuel price ($)<input required {...number} value={truck.fuelPrice} onChange={(e) => changeTruck("fuelPrice", e.target.value)} /></label>
-            <label className="field full">Other costs per mile ($)<input required {...number} value={truck.otherPerMile} onChange={(e) => changeTruck("otherPerMile", e.target.value)} /><small>Insurance, truck payment, repairs and your pay. Saved on this device.</small></label>
-          </fieldset>
+          <TruckForm garage={garage} truck={truck} hasFleet={hasFleet} saveNote={saveNote} onPick={setTruckId} onChange={changeGarage} />
           <div className="rp-foot">
             <div role="status">{error && <p className="msg bad">{error}</p>}</div>
             <button className="btn wide" disabled={busy}>{busy ? "Planning…" : <>Plan This Trip<LuArrowRight aria-hidden="true" /></>}</button>
@@ -180,14 +187,14 @@ export default function RoutePlannerPage() {
               <div>
                 <small>Trip plan</small>
                 <h2>{result ? `${result.trip.pickup} → ${result.trip.delivery}` : "Your trip plan"}</h2>
-                {result && <p>{result.trip.equipment}{result.trip.weight && ` · ${toNumber(result.trip.weight).toLocaleString("en-US")} lbs`}</p>}
+                {result && <p>{truck.name && `${truck.name} · `}{truck.type}{result.trip.weight && ` · ${toNumber(result.trip.weight).toLocaleString("en-US")} lbs`}</p>}
               </div>
               <div className={`state${busy ? " busy" : result ? " ready" : ""}`}>{busy ? "Planning" : result ? "Plan ready" : "Ready to plan"}</div>
             </div>
             {busy ? (
               <div className="rp-empty"><div className="spinner" /><p>Getting your route, weather and stops…</p></div>
             ) : result ? (
-              <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} advice={advice} />
+              <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} garage={garage} hasFleet={hasFleet} onPickTruck={setTruckId} advice={advice} />
             ) : (
               <div className="rp-empty"><div className="tile" aria-hidden="true"><LuMap /></div><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
             )}
@@ -198,22 +205,23 @@ export default function RoutePlannerPage() {
   );
 }
 
-const TABS = [[LuLayoutDashboard, "Overview"], [LuMap, "Map"], [LuBanknote, "Profit"], [LuBedDouble, "Stops"], [LuCloudSun, "Weather"]] as const;
+const TABS = [[LuLayoutDashboard, "Overview"], [LuMap, "Map"], [LuBanknote, "Profit"], [LuBedDouble, "Stops"], [LuCloudSun, "Weather"], [LuTruck, "Trucks"], [LuSend, "Driver"]] as const;
+const FLEET_TABS = 5;
 
-function Results({ result, inputs, truck, advice }: { result: Result; inputs: Trip; truck: typeof START_TRUCK; advice: Advice | "loading" | "failed" | null }) {
+function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice }: { result: Result; inputs: Trip; truck: Truck; garage: Garage; hasFleet: boolean; onPickTruck: (id: string) => void; advice: Advice | "loading" | "failed" | null }) {
   const [tab, setTab] = useState(0);
   const { trip, live: { route, weather, stops, traffic } } = result;
   // Money fields update the result as they are typed. Places need a new plan.
   const profit = calcProfit({
     rate: toNumber(inputs.rate), loadedMiles: route.distanceMiles, emptyMiles: toNumber(inputs.emptyMiles),
-    tolls: toNumber(inputs.tolls), mpg: toNumber(truck.mpg), fuelPrice: toNumber(truck.fuelPrice), otherPerMile: toNumber(truck.otherPerMile),
+    tolls: toNumber(inputs.tolls), mpg: toNumber(truck.mpg), fuelPrice: toNumber(garage.fuelPrice), otherPerMile: toNumber(truck.otherPerMile),
   });
   const tips = advice && typeof advice === "object" ? advice : null;
 
   return (
     <>
       <div className="tabs" role="tablist" aria-label="Trip plan">
-        {TABS.map(([Icon, name], i) => <button key={name} type="button" role="tab" aria-selected={tab === i} aria-controls="trip-panel" onClick={() => setTab(i)}><Icon aria-hidden="true" />{name}</button>)}
+        {TABS.map(([Icon, name], i) => <button key={name} type="button" role="tab" aria-selected={tab === i} aria-controls="trip-panel" onClick={() => setTab(i)}><Icon aria-hidden="true" />{name}{i >= FLEET_TABS && !hasFleet && <LuLock aria-label="Fleet plan" className="tab-lock" />}</button>)}
       </div>
       <div className="rp-body" id="trip-panel" role="tabpanel">
         {tab === 0 && (
@@ -267,6 +275,9 @@ function Results({ result, inputs, truck, advice }: { result: Result; inputs: Tr
             </Info>
           </>
         )}
+        {tab === 5 && <TruckCompare garage={garage} pickedId={truck.id} hasFleet={hasFleet} onPick={onPickTruck}
+          load={{ rate: toNumber(inputs.rate), loadedMiles: route.distanceMiles, emptyMiles: inputs.emptyMiles, tolls: toNumber(inputs.tolls) }} />}
+        {tab === 6 && <DriverMessage hasFleet={hasFleet} text={driverText({ ...trip, equipment: truck.type }, truck.name, result.live)} />}
         <p className="fine">All figures are estimates. This is not a truck GPS, so check height, weight and road limits before you drive.</p>
       </div>
     </>

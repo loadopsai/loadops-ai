@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { LuCloudSun, LuFuel, LuMap, LuWallet } from "react-icons/lu";
+import { LuCloudSun, LuFuel, LuMap, LuScale, LuSend, LuTruck, LuWallet } from "react-icons/lu";
 import Faq from "@/app/component/site/Faq";
 import Plans from "@/app/component/site/Plans";
 import Points from "@/app/component/site/Points";
 import TrialBand from "@/app/component/site/TrialBand";
 import { FAQ } from "@/app/lib/faq";
 import planScreen from "@/app/screens/plan.webp";
+import trucksScreen from "@/app/screens/trucks.webp";
 
 export const metadata: Metadata = {
   title: "Pricing",
@@ -28,7 +29,7 @@ export default function PricingPage() {
         <div>
           <div className="eyebrow">In both plans</div>
           <h2>Everything you need <em>to check a load</em></h2>
-          <p className="sec-sub">The only difference between the plans is how many trucks you run.</p>
+          <p className="sec-sub">Every plan has the full planner. Fleet adds more trucks and tools for dispatchers.</p>
           <Points items={[
             { icon: <LuWallet />, title: "Profit for each trip", text: "What is left after fuel, tolls and your own truck costs." },
             { icon: <LuMap />, title: "Route on Google Maps", text: "Miles, drive time and when you will need a break." },
@@ -38,14 +39,27 @@ export default function PricingPage() {
         </div>
         <Image className="screen" src={planScreen} alt="A finished trip plan with miles, drive time, fuel cost, tolls and estimated profit" sizes="(max-width: 960px) 92vw, 600px" />
       </section>
-      <section className="sec">
+      <section className="sec split">
+        <Image className="screen" src={trucksScreen} alt="Three trucks compared on one load, with the truck that earns the most marked" sizes="(max-width: 960px) 92vw, 600px" />
+        <div>
+          <div className="eyebrow">Only in Fleet</div>
+          <h2>Send the truck <em>that earns the most</em></h2>
+          <Points items={[
+            { icon: <LuTruck />, title: "Up to 5 saved trucks", text: "Each truck keeps its own type, miles per gallon and cost per mile." },
+            { icon: <LuScale />, title: "Compare trucks on each load", text: "Set how far each truck is from the pickup and see what each one keeps." },
+            { icon: <LuSend />, title: "Send the trip to your driver", text: "The route, stops and map in one message. It leaves out what the load pays." },
+          ]} />
+        </div>
+      </section>
+      <section className="sec alt">
         <div className="sec-head">
           <div className="eyebrow">Questions</div>
           <h2>Before you <em>pay</em></h2>
         </div>
         <Faq items={[
           FAQ.trialEnd,
-          { q: "What is the difference between the plans?", a: "Both include the full planner. Solo is for one truck. Fleet and dispatcher is for up to 5 trucks." },
+          { q: "What is the difference between the plans?", a: "Both include the full planner. Solo saves one truck. Fleet and dispatcher saves up to 5, shows which one earns the most on a load, and makes a trip message for your driver. The free trial includes everything in Fleet." },
+          { q: "Can I move from Solo to Fleet?", a: "Yes. Buy Fleet with the same email, then cancel Solo from its Gumroad receipt so you do not pay for both. Your truck stays saved." },
           { q: "Does it renew?", a: "Yes. Monthly plans renew each month and yearly plans each year, until you cancel." },
           { q: "How do I cancel?", a: "Use the link in your Gumroad receipt, or email support@loadopsai.co and we will help you." },
         ]} />

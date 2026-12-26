@@ -32,8 +32,8 @@ export default function TermsOfService() {
         { id: "plans", title: "Trial, plans and payment", body: (
           <>
             <Items>{[
-              <><b>Free trial.</b> New accounts get {TRIAL_DAYS} free days. We do not ask for a card, and the trial does not turn into a paid plan by itself.</>,
-              <><b>Plans.</b> Solo is for one truck. Fleet and dispatcher is for up to 5 trucks. Prices are on the <Link href="/pricing">pricing page</Link>.</>,
+              <><b>Free trial.</b> New accounts get {TRIAL_DAYS} free days. We do not ask for a card, and the trial does not turn into a paid plan by itself. It includes everything in the Fleet plan.</>,
+              <><b>Plans.</b> Solo is for one truck. Fleet and dispatcher is for up to 5 trucks and adds truck comparing and driver messages. Prices are on the <Link href="/pricing">pricing page</Link>.</>,
               <><b>Payment.</b> Gumroad sells the plans and takes the payment under its own <a href="https://gumroad.com/terms" target="_blank" rel="noopener noreferrer">terms</a>. Pay with the same email you use to log in, so your plan switches on.</>,
               <><b>Renewal.</b> Plans renew by themselves each month or each year until you cancel. If a payment fails, we may stop paid access.</>,
               <><b>Cancelling.</b> Cancel at any time from your Gumroad receipt, or email us. You keep the planner until the end of the time you paid for.</>,

@@ -9,6 +9,9 @@ const SECTIONS: HelpSection[] = [
   { icon: <LuRoute />, title: "Using the planner", items: [
     { q: "How do I plan a trip?", a: "Open the route planner, enter the pickup, delivery and what the load pays, then press Plan this trip." },
     { q: "What are other truck costs per mile?", a: "Everything except fuel and tolls: insurance, truck payment, repairs, tires and your own pay. Add up a month of these costs and divide by the miles you drove that month." },
+    { q: "Where are my trucks saved?", a: "In your account, so you see them on your phone and your computer. Solo saves one truck. Fleet and dispatcher saves up to 5." },
+    { q: "How do I compare trucks?", a: "Plan a trip, then open Trucks. Set how many empty miles each truck drives to the pickup. The truck that earns the most is marked. This is part of the Fleet plan." },
+    { q: "How do I send a trip to my driver?", a: "Plan the trip, open Driver and copy the message. Paste it in a text or WhatsApp. It does not show what the load pays. This is part of the Fleet plan." },
     { q: "What does the mile number on a stop mean?", a: "It is how far into the trip the stop is, counted from your pickup. Always check that your truck can get in and park." },
     { q: "Why are tolls zero?", a: "The planner does not know your truck tolls. If your route has them, type the amount in and the profit updates." },
     FAQ.sources, FAQ.gps, FAQ.loadBoard,

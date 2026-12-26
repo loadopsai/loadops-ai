@@ -13,6 +13,6 @@ export const FAQ = {
   },
   trialEnd: {
     q: "What happens after the 7 days?",
-    a: "Nothing is charged, because we do not ask for a card. The planner locks until you choose a plan.",
+    a: "Nothing is charged, because we do not ask for a card. The planner locks until you choose a plan. Your saved trucks stay in your account.",
   },
 };

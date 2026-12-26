@@ -66,7 +66,7 @@ export default function HowItWorksPage() {
           <div className="eyebrow">The numbers</div>
           <h2>How we work out <em>your profit</em></h2>
           <p className="sec-sub">No hidden guesses. Every cost comes from the route or from numbers you enter.</p>
-          <p className="sec-sub">Truck tolls depend on your axles and passes, so you type them in. Your truck costs are saved on your device for the next load.</p>
+          <p className="sec-sub">Truck tolls depend on your axles and passes, so you type them in. Your truck and its costs are saved in your account for the next load.</p>
         </div>
         <div className="panel bill">
           {BILL.map((b) => (

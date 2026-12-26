@@ -5,8 +5,8 @@ import { useState } from "react";
 import { PLANS, type Billing } from "@/app/lib/plans";
 
 const LOOK = {
-  solo: { icon: <LuTruck />, role: "main", button: "", points: ["The full route planner", "Weather, fuel stops and rest areas", "Fuel cost and profit for each trip", "For one truck"] },
-  fleet: { icon: <LuUsers />, role: "purple", button: " purple", points: ["The full route planner", "Weather, fuel stops and rest areas", "Fuel cost and profit for each trip", "For up to 5 trucks"] },
+  solo: { icon: <LuTruck />, role: "main", button: "", points: ["The full route planner", "Weather, fuel stops and rest areas", "Fuel cost and profit for each trip", "1 saved truck"] },
+  fleet: { icon: <LuUsers />, role: "purple", button: " purple", points: ["Everything in Solo", "Up to 5 saved trucks", "See which truck earns the most", "Send the trip to your driver"] },
 };
 
 /** The two plans, with a monthly and yearly switch. Buttons go to payment. */

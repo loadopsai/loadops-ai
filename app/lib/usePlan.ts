@@ -3,7 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/app/lib/supabase";
 import { getAccess, type Access } from "@/app/lib/access";
 
-const NO_ACCESS: Access = { plan: "free", canUseRoutePlanner: false, trialEndsAt: null };
+const NO_ACCESS: Access = { plan: "free", canUseRoutePlanner: false, hasFleet: false, trialEndsAt: null };
 
 export function usePlan() {
   const [access, setAccess] = useState<Access>(NO_ACCESS);
