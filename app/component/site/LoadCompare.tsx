@@ -6,7 +6,7 @@ const LOADS = [
 ];
 const BIGGEST = Math.max(...LOADS.map((l) => l.rate));
 
-/** Two example loads. Bar lengths are to scale: the full bar is what the load pays. */
+/** Two loads side by side. Bar lengths are to scale: the full bar is what the load pays. */
 export default function LoadCompare() {
   return (
     <>
@@ -28,7 +28,7 @@ export default function LoadCompare() {
           );
         })}
       </div>
-      <p className="fine">Example: 6.5 miles per gallon, diesel at $3.75, other truck costs of $0.95 a mile, no tolls.</p>
+      <p className="fine">Both loads: 6.5 miles per gallon, diesel at $3.75, other truck costs of $0.95 a mile, no tolls.</p>
     </>
   );
 }

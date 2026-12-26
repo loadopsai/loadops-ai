@@ -6,7 +6,7 @@ import { LuArrowRight, LuBanknote, LuBedDouble, LuClock, LuCloudSun, LuCoffee, L
 import AuthShell from "@/app/component/site/AuthShell";
 import Plans from "@/app/component/site/Plans";
 import ProfitLines from "@/app/component/site/ProfitLines";
-import TripMap from "@/app/component/site/TripMap";
+import { routeMapUrl } from "@/app/lib/mapEmbed";
 import { calcProfit, toNumber, usd, usdPerMile } from "@/app/lib/profit";
 import { supabase } from "@/app/lib/supabase";
 import { usePlan } from "@/app/lib/usePlan";
@@ -189,7 +189,7 @@ export default function RoutePlannerPage() {
             ) : result ? (
               <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} advice={advice} />
             ) : (
-              <div className="rp-empty"><TripMap /><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
+              <div className="rp-empty"><div className="tile" aria-hidden="true"><LuMap /></div><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
             )}
           </div>
         </div>
@@ -237,7 +237,7 @@ function Results({ result, inputs, truck, advice }: { result: Result; inputs: Tr
             {tips?.backhaul && <Info icon={<LuUndo2 />} title="Finding a load back" tone="purple">{String(tips.backhaul)}</Info>}
           </>
         )}
-        {tab === 1 && <iframe className="map" title={`Map from ${trip.pickup} to ${trip.delivery}`} src={`https://www.google.com/maps?q=${encodeURIComponent(trip.pickup)}+to+${encodeURIComponent(trip.delivery)}&output=embed`} />}
+        {tab === 1 && <iframe className="map" title={`Map from ${trip.pickup} to ${trip.delivery}`} src={routeMapUrl(trip.pickup, trip.delivery)} referrerPolicy="strict-origin-when-cross-origin" />}
         {tab === 2 && (profit ? (
           <>
             <div className="two">

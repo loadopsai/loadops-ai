@@ -31,7 +31,7 @@ export default function ProfitCalculator() {
 
   return (
     <div className="panel" id="calculator">
-      <div className="panel-head"><LuBanknote aria-hidden="true" />Profit calculator <small>Example. Change any number.</small></div>
+      <div className="panel-head"><LuBanknote aria-hidden="true" />Profit calculator <small>Change any number.</small></div>
       <div className="panel-body">
         <div className="fields">
           {FIELDS.map(([key, label]) => (

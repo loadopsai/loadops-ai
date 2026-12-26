@@ -1,16 +1,14 @@
-import Image from "next/image";
 import Link from "next/link";
 import { LuArrowRight, LuTruck, LuUndo2, LuUsers, LuWrench, LuZap } from "react-icons/lu";
 import Faq from "./component/site/Faq";
 import LoadCheck from "./component/site/LoadCheck";
 import LoadCompare from "./component/site/LoadCompare";
+import ProductVideo from "./component/site/ProductVideo";
 import Points from "./component/site/Points";
 import ProfitCalculator from "./component/site/ProfitCalculator";
 import TrialBand from "./component/site/TrialBand";
-import TripTimeline from "./component/site/TripTimeline";
 import { FAQ } from "./lib/faq";
 import { PLANS } from "./lib/plans";
-import truck from "./photos/truck-on-wet-road.jpg";
 
 const [SOLO, FLEET] = PLANS;
 
@@ -30,21 +28,18 @@ export default function HomePage() {
         </div>
         <div className="home-show">
           <LoadCheck />
-          <p className="fine">Example trips: 6.5 miles per gallon, diesel at $3.75 and $0.95 a mile for other truck costs.</p>
+          <p className="fine">Worked out with 6.5 miles per gallon, diesel at $3.75 and $0.95 a mile for other truck costs.</p>
         </div>
       </section>
 
       <section className="sec alt">
-        <div className="drive-top">
-          <div>
-            <div className="eyebrow">Your trip plan</div>
-            <h2>See the whole drive <em>before you start the truck.</em></h2>
-            <p className="sec-sub">Weather at both ends, and places to fuel, eat and rest along the way. Each stop shows its mile, so you can choose where to break.</p>
-          </div>
-          <Image src={truck} alt="A blue semi truck driving on a wet road at sunset" placeholder="blur" sizes="(max-width: 960px) 92vw, 60vw" />
+        <div className="sec-head">
+          <div className="eyebrow">See it work</div>
+          <h2>See the whole drive <em>before you start the truck.</em></h2>
+          <p className="sec-sub">Enter the load once. Your profit, costs, stops and weather are in one plan.</p>
         </div>
-        <TripTimeline />
-        <p className="fine">An example trip from Dallas to Atlanta. Your plan shows real places on your own route.</p>
+        <ProductVideo screen="computer" />
+        <ProductVideo screen="phone" />
       </section>
 
       <section className="sec">
