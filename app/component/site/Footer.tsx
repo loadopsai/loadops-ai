@@ -21,7 +21,7 @@ export default function Footer() {
           </nav>
         ))}
       </div>
-      <div className="ft-end">© 2026 LoadOps AI. All rights reserved.</div>
+      <div className="ft-end">© 2026 LoadOps AI. All rights reserved. We use cookies and the Meta Pixel to measure visits and sign-ups. <Link href="/cookie-policy">Learn more or turn them off</Link>.</div>
     </footer>
   );
 }

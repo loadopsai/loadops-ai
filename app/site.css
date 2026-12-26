@@ -278,7 +278,6 @@
 
 /* Policy pages: one plain document with a list of sections beside it */
 .lo .policy-date { margin-top: 18px; font-size: 0.88rem; font-weight: 700; color: var(--txt2); }
-.lo .policy-meta-row { display: flex; flex-wrap: wrap; gap: 0 24px; }
 .lo.policy .hero-sub { max-width: 680px; }
 .lo .policy-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 56px; align-items: start; padding: 48px var(--side) 80px; background: var(--bg); }
 .lo .policy-toc { position: sticky; top: 88px; max-height: calc(100vh - 110px); overflow-y: auto; }
@@ -293,22 +292,14 @@
 .lo .policy-content h2 { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.035em; line-height: 1.25; color: var(--txt); }
 .lo .policy-section-body { display: grid; gap: 16px; }
 .lo .policy-content a:not(.btn) { color: var(--blue); font-weight: 600; }
-.lo .policy-list, .lo .policy-check-list, .lo .policy-cross-list { display: grid; gap: 9px; }
-.lo .policy-list-item, .lo .policy-check-item, .lo .policy-cross-item { position: relative; padding-left: 22px; line-height: 1.65; }
-.lo .policy-list-item::before, .lo .policy-check-item::before, .lo .policy-cross-item::before { content: ""; position: absolute; top: 0.68em; left: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
-.lo .policy-cross-item::before { background: var(--red); }
-.lo .policy-grid-2, .lo .policy-role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 32px; }
-.lo .policy-role-grid { grid-template-columns: repeat(3, 1fr); }
-.lo .policy-info-card-title, .lo .policy-role-card-title { font-weight: 700; color: var(--txt); }
-.lo .policy-info-card-desc, .lo .policy-role-card-desc { font-size: 0.9rem; line-height: 1.6; color: var(--txt3); }
+.lo .policy-items { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.lo .policy-items li { position: relative; padding-left: 22px; line-height: 1.65; }
+.lo .policy-items li::before { content: ""; position: absolute; top: 0.68em; left: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
 .lo .policy-highlight { padding: 16px 20px; border-radius: 12px; background: var(--blue-l); font-size: 0.93rem; line-height: 1.65; color: var(--txt); }
-.lo .policy-highlight.green { background: var(--green-l); }
-.lo .policy-highlight.amber { background: var(--amber-l); }
-.lo .policy-highlight.red { background: var(--red-l); }
+.lo .policy-gap { padding: 1px 6px; border-radius: 5px; background: #ffe58f; color: var(--txt); font-weight: 700; }
 .lo .policy-contact-card { margin-top: 40px; padding: 32px; border-radius: 18px; background: var(--bg); scroll-margin-top: 88px; }
 .lo .policy-contact-sub { margin: 8px 0 20px; }
 .lo .policy-contact-card .btn-row { justify-content: flex-start; }
-.lo .policy-end { margin-top: 28px; font-size: 0.82rem; line-height: 1.6; color: var(--txt4); }
 
 /* Questions */
 .lo .faqs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -356,6 +347,7 @@
 .lo .ft-grid li a { display: inline-block; padding: 5px 0; font-size: 0.86rem; color: var(--txt3); text-decoration: none; }
 .lo .ft-grid li a:hover { color: var(--blue); }
 .lo .ft-end { padding-top: 20px; border-top: 1px solid var(--border); font-size: 0.79rem; color: var(--txt4); }
+.lo .ft-end a { color: inherit; }
 
 /* Log in, sign up, reset password */
 .lo .auth { position: relative; min-height: calc(100vh - 64px); padding: 40px 20px; background: var(--bg); display: flex; align-items: center; justify-content: center; }
@@ -520,7 +512,6 @@
   .lo .bill-row, .lo .bill-end { padding-inline: 18px; gap: 12px; }
   .lo .policy-content { padding: 24px 20px; border-radius: 18px; }
   .lo .policy-contact-card { padding: 24px 20px; }
-  .lo .policy-grid-2, .lo .policy-role-grid { grid-template-columns: 1fr; }
   .lo .help > .video, .lo .auth-side .video { display: none; }
   .lo .videos .computer, .lo .cta .video { display: none; }
   .lo .videos .phone { display: block; }
