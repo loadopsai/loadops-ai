@@ -5,7 +5,7 @@ import TripMap from "./TripMap";
 export default function TrialBand() {
   return (
     <section className="cta">
-      <TripMap plain />
+      <TripMap />
       <div>
         <h2>Plan your next trip<br /><em>before you book it</em></h2>
         <p>Free for 7 days. No card needed.</p>

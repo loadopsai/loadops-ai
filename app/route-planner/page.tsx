@@ -189,7 +189,7 @@ export default function RoutePlannerPage() {
             ) : result ? (
               <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} advice={advice} />
             ) : (
-              <div className="rp-empty"><TripMap plain /><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
+              <div className="rp-empty"><TripMap /><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
             )}
           </div>
         </div>
