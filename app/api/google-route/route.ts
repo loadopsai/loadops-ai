@@ -327,7 +327,8 @@ export async function POST(req: NextRequest) {
     if (!apiKey) {
       console.error("GOOGLE_MAPS_API_KEY is not set.");
       return NextResponse.json(
-        { error: "Server configuration error: maps API key missing." },
+        // The site and version show in a screenshot which deployment is missing its key.
+        { error: `Trip planning is not available right now. Please try again later. (Maps key, ${process.env.VERCEL_ENV ?? "local"} ${process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? ""})` },
         { status: 500 }
       );
     }
