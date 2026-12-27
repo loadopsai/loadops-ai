@@ -10,7 +10,7 @@ import Points from "@/app/component/site/Points";
 import { supabase } from "@/app/lib/supabase";
 
 const PROBLEMS: Record<string, string> = {
-  invalid_credentials: "This email and password do not match. Check your typing, or choose Forgot password to set a new one.",
+  invalid_credentials: "This email and password do not match, or this email has no account yet. Check your typing, sign up, or choose Forgot password.",
   email_not_confirmed: "Your email is not confirmed yet. Open the link we emailed you, then log in.",
 };
 

@@ -31,6 +31,7 @@ function SignupForm() {
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
   const [taken, setTaken] = useState(false);
+  const [repeated, setRepeated] = useState(false);
 
   const signUp = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,13 +52,19 @@ function SignupForm() {
     }
     if (data.user) (window as WithPixel).fbq?.("track", "CompleteRegistration");
     if (data.session) router.push("/route-planner");
-    else setSentTo(email);
+    else {
+      // Signing up again before confirming sends a new link, but Supabase keeps the first password.
+      const { created_at, confirmation_sent_at } = data.user ?? {};
+      setRepeated(!!created_at && !!confirmation_sent_at && Date.parse(confirmation_sent_at) - Date.parse(created_at) > 10_000);
+      setSentTo(email);
+    }
   };
 
   if (sentTo) {
     return (
       <AuthShell title="Check your email">
         <p>We sent a link to <strong>{sentTo}</strong>. Open it to confirm your account, then log in.</p>
+        {repeated && <p className="msg bad">You signed up with this email before, so your first password is still the right one. If you forgot it, open the link first, then choose Forgot password on the log in page.</p>}
         <p className="fine" style={{ margin: 0 }}>Nothing there after a few minutes? Check your spam folder.</p>
         <Link href="/login" className="btn wide">Go to log in<LuArrowRight aria-hidden="true" /></Link>
       </AuthShell>
