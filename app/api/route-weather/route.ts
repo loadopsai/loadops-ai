@@ -26,7 +26,10 @@ interface WeatherPoint {
   humidity: number;
   windMph: number | null;
   alert: string | null;
+  days: ForecastDay[];
 }
+
+interface ForecastDay { date: string; condition: string; icy: boolean; highF: number; lowF: number; gustMph: number | null }
 
 interface OpenMeteoGeoResult {
   name: string;
@@ -46,6 +49,13 @@ interface OpenMeteoForecastResponse {
     relative_humidity_2m?: number;
     wind_speed_10m?: number;
     weather_code?: number;
+  };
+  daily?: {
+    time?: string[];
+    weather_code?: (number | null)[];
+    temperature_2m_max?: (number | null)[];
+    temperature_2m_min?: (number | null)[];
+    wind_gusts_10m_max?: (number | null)[];
   };
 }
 
@@ -124,6 +134,19 @@ const WMO_CODE_MAP: Record<number, { condition: string; description: string }> =
 function describeWeatherCode(code?: number): { condition: string; description: string } {
   if (code === undefined) return { condition: "Unknown", description: "" };
   return WMO_CODE_MAP[code] ?? { condition: "Unknown", description: `weather code ${code}` };
+}
+
+const FREEZING_CODES = [56, 57, 66, 67];
+
+/** Turns Open-Meteo's daily lists into one entry per day. Stops at the first day with a gap, so days keep their place. */
+function readDays(daily: OpenMeteoForecastResponse["daily"]): ForecastDay[] {
+  const days: ForecastDay[] = [];
+  for (const [i, date] of (daily?.time ?? []).entries()) {
+    const code = daily?.weather_code?.[i], high = daily?.temperature_2m_max?.[i], low = daily?.temperature_2m_min?.[i], gust = daily?.wind_gusts_10m_max?.[i];
+    if (code == null || high == null || low == null) break;
+    days.push({ date, condition: describeWeatherCode(code).condition, icy: FREEZING_CODES.includes(code), highF: Math.round(high), lowF: Math.round(low), gustMph: gust == null ? null : Math.round(gust) });
+  }
+  return days;
 }
 
 // Reverse lookup: "GA" -> "georgia", so a state token in either form
@@ -233,6 +256,7 @@ async function fetchCurrentWeather(coords: GeocodeResult): Promise<WeatherPoint>
   const url =
     `${WEATHER_URL}?latitude=${coords.lat}&longitude=${coords.lon}` +
     `&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max&forecast_days=10&timezone=auto` +
     `&temperature_unit=fahrenheit&wind_speed_unit=mph`;
 
   const res = await fetchWithTimeout(url);
@@ -266,6 +290,7 @@ async function fetchCurrentWeather(coords: GeocodeResult): Promise<WeatherPoint>
     // alerts; leave null (same limitation the OpenWeather /weather
     // endpoint had).
     alert: null,
+    days: readDays(data.daily),
   };
 }
 

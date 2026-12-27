@@ -495,10 +495,13 @@
 .lo .advice small { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: #93c5fd; }
 .lo .advice svg { font-size: 1rem; }
 .lo .advice p { font-size: 0.93rem; line-height: 1.75; color: #e2e8f1; }
+.lo .advice .best { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); font-size: 1rem; font-weight: 600; color: #fff; }
 .lo .info { display: flex; gap: 12px; padding: 13px 16px; border: 1px solid var(--blue-m); border-radius: 10px; background: var(--blue-l); color: #1e3a8a; }
 .lo .info i { height: 20px; font-size: 1.25rem; }
 .lo .info h3 { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .lo .info p { font-size: 0.9rem; font-weight: 500; line-height: 1.55; }
+.lo .info a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.lo .info .night { display: block; }
 .lo .info.amber { background: var(--amber-l); border-color: var(--amber-m); color: #78350f; }
 .lo .info.green { background: var(--green-l); border-color: var(--green-m); color: #14532d; }
 .lo .info.purple { background: var(--purple-l); border-color: var(--purple-m); color: #4c1d95; }

@@ -37,7 +37,7 @@ export default function PrivacyPolicy() {
           <>
             <Items>{[
               <><b>Google</b> receives your pickup, delivery and route to find the miles, stops and map. The map and our fonts load straight from Google, so Google also receives your IP address. See the <Out href="https://policies.google.com/privacy">Google Privacy Policy</Out>.</>,
-              <><b>OpenAI</b> receives the pickup, delivery, truck type, weight, what the load pays, and the miles, weather and traffic for the trip. It uses them to write the trip advice.</>,
+              <><b>OpenAI</b> receives the pickup, delivery, truck type and weight, and the miles, number of nights and weather for the trip. It uses them to write short advice about your truck and load.</>,
               <><b>Open-Meteo</b> receives the pickup and delivery places to find the weather.</>,
               <><b>TomTom</b> receives the pickup location to check traffic.</>,
               <><b>Supabase</b> stores accounts, saved trucks and plans.</>,
@@ -49,7 +49,7 @@ export default function PrivacyPolicy() {
             <p>We may also share information when the law requires it, to stop fraud or protect people, or if the business is sold. If it is sold, we will tell you.</p>
           </>
         ) },
-        { id: "ai", title: "How we use AI", body: <p>AI writes the short advice on your trip plan. It does not work out your miles, costs or profit, and it does not make decisions about you. Please do not type private details into the pickup or delivery boxes.</p> },
+        { id: "ai", title: "How we use AI", body: <p>AI writes the short advice about your truck and load on your trip plan. It does not work out your miles, stops, times, costs or profit, and it does not make decisions about you. Please do not type private details into the pickup or delivery boxes.</p> },
         { id: "cookies", title: "Cookies and the Meta Pixel", body: <p>Our <Link href="/cookie-policy">Cookie Policy</Link> lists what is saved in your browser and how to turn it off. Some US states count the use of the Meta Pixel as sharing personal information for ads. You can stop it with a browser or add-on that blocks trackers, and limit how Meta uses it in the ad settings linked there.</p> },
         { id: "keep", title: "How long we keep it", body: (
           <Items>{[

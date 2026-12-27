@@ -2,19 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LuArrowRight, LuBanknote, LuBedDouble, LuClock, LuCloudSun, LuCoffee, LuFlag, LuFuel, LuLayoutDashboard, LuLightbulb, LuMap, LuMapPin, LuMilestone, LuRuler, LuSparkles, LuSend, LuTrafficCone, LuTruck, LuLock, LuUndo2, LuUtensils, LuWallet } from "react-icons/lu";
+import { LuArrowRight, LuBanknote, LuBedDouble, LuCircleCheck, LuClock, LuCloudSun, LuCoffee, LuFlag, LuFuel, LuLayoutDashboard, LuMap, LuMapPin, LuMilestone, LuRuler, LuSparkles, LuSend, LuTrafficCone, LuTruck, LuLock, LuUndo2, LuUtensils, LuWallet } from "react-icons/lu";
 import AuthShell from "@/app/component/site/AuthShell";
 import Plans from "@/app/component/site/Plans";
 import ProfitLines from "@/app/component/site/ProfitLines";
 import { routeMapUrl } from "@/app/lib/mapEmbed";
-import { calcProfit, toNumber, usd, usdPerMile } from "@/app/lib/profit";
+import { calcProfit, toNumber, usd, usdPerMile, type TripProfit } from "@/app/lib/profit";
 import { supabase } from "@/app/lib/supabase";
 import { readGarage, saveGarage, TRUCK_TYPES, type Garage, type Truck } from "@/app/lib/trucks";
 import type { User } from "@supabase/supabase-js";
 import { usePlan } from "@/app/lib/usePlan";
-import { buildAdvicePrompt, type Advice, type LiveData, type RouteInfo, type Stop, type Stops, type Traffic, type Weather, type WeatherPoint } from "./advice";
+import { buildAdvicePrompt, readAdvice, type LiveData, type RouteInfo, type Stop, type Stops, type Traffic, type Weather, type WeatherPoint } from "./advice";
 import DriverMessage, { driverText } from "./DriverMessage";
 import TruckCompare from "./TruckCompare";
+import { clock, forecastText, hoursText, loadVerdict, lookBy, mileText, planTrip, roadStep, tripForecast, TRUCK_MPH, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
 import TruckForm from "./TruckForm";
 
 const SAVE_AFTER_MS = 700;
@@ -23,7 +24,19 @@ const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight:
 type Trip = typeof START_TRIP;
 interface Result { trip: Trip & { equipment: string }; live: LiveData }
 
+/** What the advice box says when it has no advice yet. */
+const WRITING = "Writing advice for this trip…";
+const NO_ADVICE = "Not available right now. The rest of your plan is complete.";
+
 const milesFromKm = (km: number) => Math.round(km * 0.621371);
+
+function forecastLines(trip: { pickup: string; delivery: string }, weather: Weather | null, arriveDay: number) {
+  const { pickup, delivery } = tripForecast(weather?.pickup?.days, weather?.delivery?.days, arriveDay);
+  return {
+    text: [pickup && forecastText(trip.pickup, pickup), delivery && forecastText(trip.delivery, delivery)].filter(Boolean).join(" "),
+    warning: weatherWarning([pickup, delivery]),
+  };
+}
 
 export default function RoutePlannerPage() {
   const { user, canUseRoutePlanner, hasFleet, trialEndsAt, loading } = usePlan();
@@ -63,7 +76,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const truck = (hasFleet && garage.trucks.find((t) => t.id === truckId)) || garage.trucks[0];
   const [result, setResult] = useState<Result | null>(null);
-  const [advice, setAdvice] = useState<Advice | "loading" | "failed" | null>(null);
+  const [advice, setAdvice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const current = useRef<AbortController | null>(null);
@@ -130,16 +143,18 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
 
       const live = { route, weather, stops, traffic };
       setResult({ trip: planned, live });
-      setAdvice("loading");
+      setAdvice(WRITING);
       setBusy(false);
 
       try {
-        const { result: text } = await post<{ result: string }>("/api/route-ai", { prompt: buildAdvicePrompt(planned, live) });
-        if (!run.signal.aborted) setAdvice(JSON.parse(text));
+        const { nights, leave } = planTrip(route, toNumber(trip.emptyMiles), stops);
+        const prompt = buildAdvicePrompt(planned, route.distanceMiles, nights.length, forecastLines(planned, weather, leave.arriveDay).text);
+        const { result: text } = await post<{ result: string }>("/api/route-ai", { prompt });
+        if (!run.signal.aborted) setAdvice(readAdvice(text, prompt) ?? NO_ADVICE);
       } catch (err) {
         if (run.signal.aborted) return;
         console.warn("Advice is missing:", err);
-        setAdvice("failed");
+        setAdvice(NO_ADVICE);
       }
     } catch (err) {
       if (run.signal.aborted) return;
@@ -208,7 +223,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
 const TABS = [[LuLayoutDashboard, "Overview"], [LuMap, "Map"], [LuBanknote, "Profit"], [LuBedDouble, "Stops"], [LuCloudSun, "Weather"], [LuTruck, "Trucks"], [LuSend, "Driver"]] as const;
 const FLEET_TABS = 5;
 
-function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice }: { result: Result; inputs: Trip; truck: Truck; garage: Garage; hasFleet: boolean; onPickTruck: (id: string) => void; advice: Advice | "loading" | "failed" | null }) {
+function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice }: { result: Result; inputs: Trip; truck: Truck; garage: Garage; hasFleet: boolean; onPickTruck: (id: string) => void; advice: string | null }) {
   const [tab, setTab] = useState(0);
   const { trip, live: { route, weather, stops, traffic } } = result;
   // Money fields update the result as they are typed. Places need a new plan.
@@ -216,7 +231,7 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
     rate: toNumber(inputs.rate), loadedMiles: route.distanceMiles, emptyMiles: toNumber(inputs.emptyMiles),
     tolls: toNumber(inputs.tolls), mpg: toNumber(truck.mpg), fuelPrice: toNumber(garage.fuelPrice), otherPerMile: toNumber(truck.otherPerMile),
   });
-  const tips = advice && typeof advice === "object" ? advice : null;
+  const plan = planTrip(route, toNumber(inputs.emptyMiles), stops);
 
   return (
     <>
@@ -236,13 +251,13 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
             </div>
             {profit && <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />}
             <div className="advice">
-              <small><LuSparkles aria-hidden="true" />AI trip advice</small>
-              <p>{advice === "loading" ? "Writing advice for this trip…" : tips ? String(tips.recommendation) : "Advice is not available right now. The rest of your plan is complete."}</p>
+              <small><LuCircleCheck aria-hidden="true" />Best recommendation</small>
+              <p className="best">{profit && loadVerdict(toNumber(inputs.rate), profit)} {(!profit || profit.profit > 0) && roadStep(plan)}</p>
+              <small><LuSparkles aria-hidden="true" />AI advice for your truck and load</small>
+              <p>{advice}</p>
             </div>
-            {tips?.best_depart_time && <Info icon={<LuClock />} title="When to leave">{String(tips.best_depart_time)}</Info>}
-            <Info icon={<LuCoffee />} title="Breaks" tone="amber">{route.compliance.hosWarningMessage} A truck is slower than a car, so allow extra time.</Info>
-            {tips?.fuel_tip && <Info icon={<LuLightbulb />} title="Saving fuel" tone="green">{String(tips.fuel_tip)}</Info>}
-            {tips?.backhaul && <Info icon={<LuUndo2 />} title="Finding a load back" tone="purple">{String(tips.backhaul)}</Info>}
+            <TripAdvice trip={trip} plan={plan} weather={weather} />
+            {profit && <MoneyAdvice trip={trip} miles={route.distanceMiles} profit={profit} mpg={toNumber(truck.mpg)} fuelPrice={toNumber(garage.fuelPrice)} otherPerMile={toNumber(truck.otherPerMile)} fuelStop={plan.fuelStop} />}
           </>
         )}
         {tab === 1 && <iframe className="map" title={`Map from ${trip.pickup} to ${trip.delivery}`} src={routeMapUrl(trip.pickup, trip.delivery)} referrerPolicy="strict-origin-when-cross-origin" />}
@@ -277,9 +292,64 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
         )}
         {tab === 5 && <TruckCompare garage={garage} pickedId={truck.id} hasFleet={hasFleet} onPick={onPickTruck}
           load={{ rate: toNumber(inputs.rate), loadedMiles: route.distanceMiles, emptyMiles: inputs.emptyMiles, tolls: toNumber(inputs.tolls) }} />}
-        {tab === 6 && <DriverMessage hasFleet={hasFleet} text={driverText({ ...trip, equipment: truck.type }, truck.name, result.live)} />}
+        {tab === 6 && <DriverMessage hasFleet={hasFleet} text={driverText({ ...trip, equipment: truck.type }, truck.name, result.live, plan)} />}
         <p className="fine">All figures are estimates. This is not a truck GPS, so check height, weight and road limits before you drive.</p>
       </div>
+    </>
+  );
+}
+
+const StopLink = ({ stop }: { stop: Stop }) => (stop.mapUrl ? <a href={stop.mapUrl} target="_blank" rel="noopener noreferrer">{stop.name}</a> : <>{stop.name}</>);
+
+function StopPick({ stop }: { stop: PlannedStop }) {
+  const hours = `about ${hoursText(stop.hoursIn)} of driving`;
+  return stop.place
+    ? <><StopLink stop={stop.place} /> ({mileText(stop.mile)}), after {hours}</>
+    : <>We found no truck stop or rest area at the right distance. Look for one {lookBy(stop.mile)}, after {hours}</>;
+}
+
+function TripAdvice({ trip, plan, weather }: { trip: { pickup: string; delivery: string; equipment: string }; plan: TripPlan; weather: Weather | null }) {
+  const { leave, nights, breakStop, driveHours } = plan;
+  const forecast = forecastLines(trip, weather, leave.arriveDay);
+  const day = ["the same day", "the next day"][leave.arriveDay] ?? `${leave.arriveDay} days later`;
+  return (
+    <>
+      <Info icon={<LuClock />} title="When to leave">
+        Start around {clock(leave.startHour)}. {leave.nightHour != null && `You would stop for the ${nights.length > 1 ? "first " : ""}night about ${clock(leave.nightHour)}${leave.nightHour <= 18 ? ", before truck parking gets busy" : ""}. `}
+        You would deliver about {clock(leave.arriveHour)} {day}. Add time for loading, fuel and traffic, and check this against your appointments.
+      </Info>
+      {nights.length > 0 && (
+        <Info icon={<LuBedDouble />} title={nights.length > 1 ? "Where to stop each night" : "Where to stop overnight"} tone="amber">
+          {nights.map((night, i) => <span key={night.mile} className="night">{nights.length > 1 && `Night ${i + 1}: `}<StopPick stop={night} />.</span>)}
+          The 11-hour driving limit comes at about {mileText(nights[0].limitMile)}{nights.length > 1 && " on the first day"}. We cannot see free parking, so call ahead.
+        </Info>
+      )}
+      <Info icon={<LuCoffee />} title="Breaks" tone="amber">
+        {breakStop
+          ? <>You need a 30-minute break before 8 hours of driving are up. A good place: <StopPick stop={breakStop} />.</>
+          : `${nights.length ? "Your first day" : "This trip"} is under 8 hours of driving, so the 30-minute break rule does not apply${nights.length ? " that day" : ""}. Rest when you are tired.`}
+        {" "}This is for one rested driver, at about {TRUCK_MPH} mph on average: {hoursText(driveHours)} of driving in all, with your empty miles.
+        {trip.equipment === "Sprinter/Cargo Van" && " These limits may not apply to a small van, but they are a safe guide."}
+      </Info>
+      {forecast.text && <Info icon={<LuCloudSun />} title="Weather if you leave tomorrow" tone={forecast.warning ? "red" : ""}>{forecast.text} {forecast.warning}</Info>}
+    </>
+  );
+}
+
+function MoneyAdvice({ trip, miles, profit, mpg, fuelPrice, otherPerMile, fuelStop }: { trip: { pickup: string; delivery: string }; miles: number; profit: TripProfit; mpg: number; fuelPrice: number; otherPerMile: number; fuelStop: Stop | null }) {
+  const saved = profit.fuel - (profit.totalMiles / (mpg + 0.5)) * fuelPrice;
+  const emptyReturn = miles * (fuelPrice / mpg + otherPerMile);
+  const left = profit.profit - emptyReturn;
+  return (
+    <>
+      <Info icon={<LuFuel />} title="Fuel plan" tone="green">
+        You need about {Math.ceil(profit.totalMiles / mpg).toLocaleString("en-US")} gallons.{" "}
+        {fuelStop && <>You can fill up at <StopLink stop={fuelStop} /> ({mileText(fuelStop.mile)}) while you are stopped there anyway. </>}
+        {saved >= 1 && `Each half mile per gallon you gain saves about ${usd(saved)} on this trip. Slower speed and less idling help most.`}
+      </Info>
+      <Info icon={<LuUndo2 />} title="Finding a load back" tone="purple">
+        Driving back empty would cost about {usd(emptyReturn)} before tolls{profit.profit > 0 && (left > 0 ? `, and leave you about ${usd(left)} from both ways` : ", which is more than you keep from this load")}. Look for a load from {trip.delivery} before you leave {trip.pickup}.
+      </Info>
     </>
   );
 }
