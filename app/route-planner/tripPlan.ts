@@ -152,3 +152,23 @@ export function weatherWarning(days: (Forecast | null)[]): string {
   if (known.some((d) => d.condition === "Thunderstorm")) warnings.push("Storms are possible. Leave extra time.");
   return warnings.join(" ");
 }
+
+const HEAVY_LBS = 40_000;
+const CHECK_STRAPS = "Check your straps and chains before you leave, and again within the first 50 miles.";
+const TRUCK_TIPS: Record<string, string> = {
+  "Dry Van": "Check that the load sits even and cannot slide, and take a photo of the seal before you leave.",
+  Reefer: "Cool the trailer to the load's temperature before loading, and check that the cooling unit has enough fuel for the whole trip.",
+  Flatbed: CHECK_STRAPS,
+  "Step Deck": `${CHECK_STRAPS} Measure the height of the load after it is tied down.`,
+  HotShot: CHECK_STRAPS,
+  "Box Truck": "Strap the load to the walls so it cannot slide, and keep the heavy pieces low.",
+  "Sprinter/Cargo Van": "Check the weight limit on the door sticker before loading, and tie the load down behind your seat.",
+  Tanker: "The load moves inside the tank. Brake early and take ramps slowly, most of all when the tank is not full.",
+  "Power Only": "Check the trailer's tires, lights and brakes before you hook up, and take photos of any damage.",
+};
+
+/** Advice for the truck and load when the AI has none to give. */
+export function truckTip(equipment: string, weight: number): string {
+  const heavy = weight >= HEAVY_LBS ? "This is a heavy load, so weigh each axle at a scale after loading." : "";
+  return [TRUCK_TIPS[equipment], heavy].filter(Boolean).join(" ");
+}

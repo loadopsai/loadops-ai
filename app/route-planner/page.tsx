@@ -15,7 +15,7 @@ import { usePlan } from "@/app/lib/usePlan";
 import { buildAdvicePrompt, readAdvice, type LiveData, type RouteInfo, type Stop, type Stops, type Traffic, type Weather, type WeatherPoint } from "./advice";
 import DriverMessage, { driverText } from "./DriverMessage";
 import TruckCompare from "./TruckCompare";
-import { clock, forecastText, hoursText, loadVerdict, lookBy, mileText, planTrip, roadStep, tripForecast, TRUCK_MPH, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
+import { clock, forecastText, hoursText, loadVerdict, lookBy, mileText, planTrip, roadStep, tripForecast, truckTip, TRUCK_MPH, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
 import TruckForm from "./TruckForm";
 
 const SAVE_AFTER_MS = 700;
@@ -23,10 +23,6 @@ const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight:
 
 type Trip = typeof START_TRIP;
 interface Result { trip: Trip & { equipment: string }; live: LiveData }
-
-/** What the advice box says when it has no advice yet. */
-const WRITING = "Writing advice for this trip…";
-const NO_ADVICE = "Not available right now. The rest of your plan is complete.";
 
 const milesFromKm = (km: number) => Math.round(km * 0.621371);
 
@@ -76,6 +72,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const truck = (hasFleet && garage.trucks.find((t) => t.id === truckId)) || garage.trucks[0];
   const [result, setResult] = useState<Result | null>(null);
+  // What the AI wrote. "loading" while it writes, null when it has nothing we can use.
   const [advice, setAdvice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -143,18 +140,18 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
 
       const live = { route, weather, stops, traffic };
       setResult({ trip: planned, live });
-      setAdvice(WRITING);
+      setAdvice("loading");
       setBusy(false);
 
       try {
         const { nights, leave } = planTrip(route, toNumber(trip.emptyMiles), stops);
         const prompt = buildAdvicePrompt(planned, route.distanceMiles, nights.length, forecastLines(planned, weather, leave.arriveDay).text);
         const { result: text } = await post<{ result: string }>("/api/route-ai", { prompt });
-        if (!run.signal.aborted) setAdvice(readAdvice(text, prompt) ?? NO_ADVICE);
+        if (!run.signal.aborted) setAdvice(readAdvice(text, prompt));
       } catch (err) {
         if (run.signal.aborted) return;
         console.warn("Advice is missing:", err);
-        setAdvice(NO_ADVICE);
+        setAdvice(null);
       }
     } catch (err) {
       if (run.signal.aborted) return;
@@ -253,8 +250,8 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
             <div className="advice">
               <small><LuCircleCheck aria-hidden="true" />Best recommendation</small>
               <p className="best">{profit && loadVerdict(toNumber(inputs.rate), profit)} {(!profit || profit.profit > 0) && roadStep(plan)}</p>
-              <small><LuSparkles aria-hidden="true" />AI advice for your truck and load</small>
-              <p>{advice}</p>
+              <small><LuSparkles aria-hidden="true" />{advice ? "AI advice for your truck and load" : "For your truck and load"}</small>
+              <p>{advice === "loading" ? "Writing advice for this trip…" : advice ?? truckTip(trip.equipment, toNumber(trip.weight))}</p>
             </div>
             <TripAdvice trip={trip} plan={plan} weather={weather} />
             {profit && <MoneyAdvice trip={trip} miles={route.distanceMiles} profit={profit} mpg={toNumber(truck.mpg)} fuelPrice={toNumber(garage.fuelPrice)} otherPerMile={toNumber(truck.otherPerMile)} fuelStop={plan.fuelStop} />}
