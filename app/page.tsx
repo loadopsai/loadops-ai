@@ -3,6 +3,7 @@ import { LuArrowRight, LuTruck, LuUndo2, LuUsers, LuWrench, LuZap } from "react-
 import Faq from "./component/site/Faq";
 import LoadCheck from "./component/site/LoadCheck";
 import LoadCompare from "./component/site/LoadCompare";
+import PlanMap from "./component/site/PlanMap";
 import ProductVideo from "./component/site/ProductVideo";
 import Points from "./component/site/Points";
 import ProfitCalculator from "./component/site/ProfitCalculator";
@@ -15,7 +16,7 @@ const [SOLO, FLEET] = PLANS;
 export default function HomePage() {
   return (
     <div className="lo home-page">
-      <section className="hero front">
+      <section className="hero start">
         <div>
           <div className="badge"><span className="dot" />Route planner for truckers</div>
           <h1>See your real <em>profit</em><br />before you drive</h1>
@@ -25,6 +26,15 @@ export default function HomePage() {
             <Link href="/how-it-works" className="btn ghost">See How It Works</Link>
           </div>
           <div className="proof"><span><b>7-day</b> free trial</span><span><b>No</b> card needed</span><span><b>Cancel</b> anytime</span></div>
+        </div>
+        <PlanMap />
+      </section>
+
+      <section className="sec">
+        <div className="sec-head center">
+          <div className="eyebrow">Check a load</div>
+          <h2>Move the price. <em>See what you keep.</em></h2>
+          <p className="sec-sub">Pick a trip and change what it pays. The answer changes with it.</p>
         </div>
         <div className="front-show">
           <LoadCheck />

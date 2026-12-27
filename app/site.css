@@ -17,6 +17,7 @@
 @keyframes lo-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes lo-pulse { 0%, 100% { box-shadow: 0 0 0 3px #e6f7ee; } 50% { box-shadow: 0 0 0 6px #e6f7ee; } }
 @keyframes lo-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lo-flow { to { stroke-dashoffset: -14.2; } }
 @keyframes lo-spin { to { transform: rotate(360deg); } }
 
 .lo a { color: var(--blue); }
@@ -75,12 +76,39 @@
 .lo .hero.left h1 { margin: 0 0 14px; font-size: clamp(1.9rem, 4.5vw, 3rem); }
 .lo .hero.left .hero-sub { margin: 0; }
 
-/* The home page: everything is centered, with the load check under the headline */
-.lo .hero.front { padding: 52px var(--side) 64px; }
-.lo .hero.front .hero-sub { margin-bottom: 26px; }
-.lo .hero.front .badge { margin-bottom: 20px; }
-.lo .hero.front .proof { margin-top: 22px; }
-.lo .front-show { max-width: 1080px; margin: 40px auto 0; text-align: left; }
+/* The home page: text on the left, and on the right a load going through the planner */
+.lo .hero.start { display: grid; grid-template-columns: minmax(0, 0.86fr) minmax(0, 1fr); gap: 64px; align-items: center; padding: 64px var(--side) 80px; background: linear-gradient(180deg, #f3f7ff, #f9fbff 70%, var(--white)); text-align: left; }
+.lo .hero.start h1 { margin: 0 0 20px; }
+.lo .hero.start .hero-sub { margin: 0 0 30px; }
+.lo .hero.start .btn-row, .lo .hero.start .proof { justify-content: flex-start; }
+.lo .hero.start .proof span:first-child { padding-left: 0; }
+.lo .plan-map { position: relative; height: 500px; }
+.lo .plan-map::before { content: ""; position: absolute; top: 50%; left: 50%; width: min(400px, 90%); aspect-ratio: 1; border-radius: 50%; background: #e4edfe; transform: translate(-50%, -50%); }
+.lo .wires { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #7c93bd; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0.1 7; }
+.lo .wires path { vector-effect: non-scaling-stroke; animation: lo-flow 1.4s linear infinite; }
+.lo .wires.narrow { display: none; }
+.lo .plan-tile { position: absolute; top: 38%; left: 52%; display: grid; place-items: center; width: 112px; height: 112px; border-radius: 28px; background: var(--white); box-shadow: var(--shadow-l); font-size: 3.4rem; color: var(--blue); transform: translateX(-50%); }
+.lo .plan-card { position: absolute; padding: 18px 20px; border-radius: 16px; background: var(--white); box-shadow: 0 1px 3px rgba(15, 21, 32, 0.05), 0 18px 44px -10px rgba(20, 50, 120, 0.2); }
+.lo .plan-card.load { top: 3%; left: 0; width: 34%; }
+.lo .plan-card.trip { top: 7%; right: 0; width: 34%; }
+.lo .plan-card.sure { top: 65%; left: 0; width: 41%; }
+.lo .plan-card.keep { top: 62%; right: 0; width: 38%; }
+.lo .plan-card h3 { margin-bottom: 8px; font-size: 0.95rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; }
+.lo .plan-card ul { list-style: none; }
+.lo .plan-card li { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 0.86rem; font-weight: 600; line-height: 1.35; color: var(--txt2); }
+.lo .plan-card li svg { font-size: 1.2rem; }
+.lo .plan-card .blue svg { color: var(--blue); }
+.lo .plan-card .green svg { color: var(--green); }
+.lo .plan-card .amber svg { color: var(--amber); }
+.lo .plan-card .purple svg { color: var(--purple); }
+.lo .plan-card.sure li svg { padding: 3px; border-radius: 5px; background: var(--green); color: #fff; stroke-width: 3.5; }
+.lo .plan-card.keep h3 { margin: 0; color: var(--green-d); }
+.lo .plan-card.keep b { display: block; font-size: 2.1rem; font-weight: 800; letter-spacing: -0.05em; line-height: 1.15; color: var(--green-d); }
+.lo .bars { display: flex; gap: 10px; margin-top: 12px; }
+.lo .bars div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 84px; font-size: 0.68rem; font-weight: 600; line-height: 1.3; text-align: center; white-space: nowrap; color: var(--txt3); }
+.lo .bars i { flex-shrink: 1; min-height: 4px; margin-bottom: 5px; border-radius: 5px 5px 2px 2px; background: var(--blue-m); }
+.lo .bars div:last-child i { background: var(--green); }
+.lo .front-show { max-width: 1080px; margin: 0 auto; }
 .lo.home-page .fine { text-align: center; }
 .lo.home-page .points { margin-top: 0; }
 .lo.home-page .split { max-width: 1080px; margin: 0 auto; }
@@ -525,6 +553,12 @@
 .lo .spinner { width: 34px; height: 34px; border: 3px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: lo-spin 0.75s linear infinite; }
 .lo .rp .panel { box-shadow: var(--shadow-s); border-radius: 16px; }
 
+@media (max-width: 1180px) {
+  .lo .hero.start { grid-template-columns: minmax(0, 1fr); gap: 56px; text-align: center; }
+  .lo .hero.start h1, .lo .hero.start .hero-sub { margin-inline: auto; }
+  .lo .hero.start .btn-row, .lo .hero.start .proof { justify-content: center; }
+  .lo .plan-map { width: 100%; max-width: 640px; margin: 0 auto; text-align: left; }
+}
 @media (max-width: 960px) {
   .lo .split, .lo .rp-grid, .lo .cols { grid-template-columns: minmax(0, 1fr); }
   .lo .auth-in { max-width: 460px; grid-template-columns: 1fr; }
@@ -550,8 +584,19 @@
   .lo .hero { padding: 56px 5% 48px; }
   .lo .sec { padding-block: 48px; }
   .lo .hero.home { padding: 32px 5% 48px; gap: 32px; }
-  .lo .hero.front { padding: 36px 5% 48px; }
-  .lo .front-show { margin-top: 32px; }
+  .lo .hero.start { gap: 40px; padding: 40px 5% 48px; }
+  .lo .plan-map { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 104px auto; column-gap: 12px; height: auto; }
+  .lo .wires.wide { display: none; }
+  .lo .wires.narrow { position: relative; display: block; grid-area: 2 / 1 / 3 / 3; height: 104px; }
+  .lo .plan-map > .plan-card { position: relative; inset: auto; width: auto; padding: 14px; }
+  .lo .plan-map > .load, .lo .plan-map > .trip { grid-row: 1; }
+  .lo .plan-map > .sure, .lo .plan-map > .keep { grid-row: 3; }
+  .lo .plan-card h3 { font-size: 0.88rem; }
+  .lo .plan-card li { gap: 8px; font-size: 0.78rem; }
+  .lo .plan-card li svg { font-size: 1.05rem; }
+  .lo .plan-tile { position: relative; inset: auto; grid-area: 2 / 1 / 3 / 3; place-self: center; transform: none; width: 72px; height: 72px; border-radius: 20px; font-size: 2.1rem; }
+  .lo .bars { gap: 6px; }
+  .lo .bars div { font-size: 0.62rem; }
   .lo .hero.home .badge { margin-bottom: 18px; }
   .lo .hero.home .hero-sub { margin-bottom: 22px; }
   .lo .hero.home .proof { margin-top: 20px; }
