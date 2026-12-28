@@ -31,33 +31,34 @@ export interface LiveData {
   traffic: Traffic | null;
 }
 
-interface AdviceTrip { pickup: string; delivery: string; equipment: string; weight: string }
+/** The AI only puts points that loadPoints.ts worked out into plain words. It adds nothing of its own. */
+export function buildAdvicePrompt(equipment: string, points: string[]): string {
+  return `Tell a US truck driver what to do for one trip. Truck: ${equipment}.
 
-/** Only what the AI needs to talk about the truck, the load and the weather. The plan itself is worked out in tripPlan.ts. */
-export function buildAdvicePrompt(trip: AdviceTrip, distanceMiles: number, nights: number, forecast: string): string {
-  return `You are an experienced US truck driver helping another driver get ready for one trip.
+These points are correct:
+${points.map((p) => `- ${p}`).join("\n")}
 
-Trip: ${trip.pickup} to ${trip.delivery}, ${distanceMiles} miles, ${nights ? `${nights} night${nights > 1 ? "s" : ""} on the road` : "one day"}.
-Truck: ${trip.equipment}. Load weight: ${trip.weight ? `${trip.weight} lbs` : "not given"}.
-Forecast: ${forecast || "not known"}
+Write them as one short message to the driver, most important first.
+- Use only these points. Do not add any other advice, reason or fact.
+- Keep every number, unit, place and day exactly as written.
+- Use short, simple sentences. Speak to the driver as "you".
+- Do not start with a greeting and do not end with a general remark.
 
-Say what matters most for THIS truck type, THIS weight and THIS forecast, and what to do about it before leaving or on the way. For example: checking axle weights, tying down or covering the load, trailer temperature, wind on a light trailer, or ice.
-
-Rules:
-- Two or three short, simple sentences. Each one says something to do.
-- Every sentence must be about the truck, the load or the forecast above. If the weather is fine, do not talk about it.
-- Do not write general advice such as "drive safely", "watch the weather", "leave early", "keep a steady speed" or "plan your stops".
-- Do not mention prices, profit, traffic, parking, road names or place names. You do not know them.
-- Do not use any number that is not written above.
-
-Return only this JSON object: {"tips": "your two or three sentences"}`;
+Return only this JSON object: {"tips": "your message"}`;
 }
 
-/** Returns the AI's text, or null when it is unusable or has a number we did not give it. */
-export function readAdvice(json: string, prompt: string): string | null {
+// Subjects the AI may bring up only when one of the points does.
+const SUBJECTS = ["temperature", "cool", "heat", "freez", "tire", "brak", "scale", "axle", "tarp", "strap", "chain", "secur", "shift", "seal", "ice", "icy", "snow", "rain", "storm", "wind", "gust", "fuel", "park", "traffic", "speed", "weather", "height", "light", "rest", "monitor", "permit", "fine", "insur"];
+const subjectsIn = (text: string) => SUBJECTS.filter((s) => new RegExp(`\\b${s}`, "i").test(text));
+const numbersIn = (text: string) => text.replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(\.\d+)?/g) ?? [];
+
+/** Returns the AI's text, or null when it left out a number or said something the points do not. */
+export function readAdvice(json: string, points: string[]): string | null {
   const tips = JSON.parse(json)?.tips;
-  if (typeof tips !== "string" || !tips.trim() || tips.length > 600) return null;
-  const numbers = (text: string) => (text.replace(/(\d),(?=\d{3})/g, "$1").match(/\d+(\.\d+)?/g) ?? []);
-  const given = new Set(numbers(prompt));
-  return numbers(tips).every((n) => given.has(n)) ? tips.trim() : null;
+  const source = points.join(" ");
+  if (typeof tips !== "string" || !tips.trim() || tips.length > source.length * 1.3) return null;
+  const said = new Set(numbersIn(tips)), given = new Set(numbersIn(source));
+  const sameNumbers = said.size === given.size && [...said].every((n) => given.has(n));
+  const known = subjectsIn(source);
+  return sameNumbers && subjectsIn(tips).every((s) => known.includes(s)) ? tips.trim() : null;
 }

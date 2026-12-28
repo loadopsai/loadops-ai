@@ -13,9 +13,10 @@ import { readGarage, saveGarage, TRUCK_TYPES, type Garage, type Truck } from "@/
 import type { User } from "@supabase/supabase-js";
 import { usePlan } from "@/app/lib/usePlan";
 import { buildAdvicePrompt, readAdvice, type LiveData, type RouteInfo, type Stop, type Stops, type Traffic, type Weather, type WeatherPoint } from "./advice";
+import { loadPoints } from "./loadPoints";
 import DriverMessage, { driverText } from "./DriverMessage";
 import TruckCompare from "./TruckCompare";
-import { clock, forecastText, hoursText, loadVerdict, lookBy, mileText, planTrip, roadStep, tripForecast, truckTip, TRUCK_MPH, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
+import { clock, forecastText, hoursText, loadVerdict, lookBy, mileText, planTrip, roadStep, tripForecast, TRUCK_MPH, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
 import TruckForm from "./TruckForm";
 
 const SAVE_AFTER_MS = 700;
@@ -32,6 +33,12 @@ function forecastLines(trip: { pickup: string; delivery: string }, weather: Weat
     text: [pickup && forecastText(trip.pickup, pickup), delivery && forecastText(trip.delivery, delivery)].filter(Boolean).join(" "),
     warning: weatherWarning([pickup, delivery]),
   };
+}
+
+function pointsFor(trip: Result["trip"], weather: Weather | null, { leave }: TripPlan) {
+  const { pickup, delivery } = tripForecast(weather?.pickup?.days, weather?.delivery?.days, leave.arriveDay);
+  const days = [{ place: trip.pickup, forecast: pickup }, { place: trip.delivery, forecast: delivery }];
+  return loadPoints(trip.equipment, toNumber(trip.weight), days, leave.arriveDay * 24 + leave.arriveHour - leave.startHour);
 }
 
 export default function RoutePlannerPage() {
@@ -144,10 +151,10 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
       setBusy(false);
 
       try {
-        const { nights, leave } = planTrip(route, toNumber(trip.emptyMiles), stops);
-        const prompt = buildAdvicePrompt(planned, route.distanceMiles, nights.length, forecastLines(planned, weather, leave.arriveDay).text);
-        const { result: text } = await post<{ result: string }>("/api/route-ai", { prompt });
-        if (!run.signal.aborted) setAdvice(readAdvice(text, prompt));
+        const points = pointsFor(planned, weather, planTrip(route, toNumber(trip.emptyMiles), stops));
+        if (!points.length) return setAdvice(null);
+        const { result: text } = await post<{ result: string }>("/api/route-ai", { prompt: buildAdvicePrompt(planned.equipment, points) });
+        if (!run.signal.aborted) setAdvice(readAdvice(text, points));
       } catch (err) {
         if (run.signal.aborted) return;
         console.warn("Advice is missing:", err);
@@ -229,6 +236,7 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
     tolls: toNumber(inputs.tolls), mpg: toNumber(truck.mpg), fuelPrice: toNumber(garage.fuelPrice), otherPerMile: toNumber(truck.otherPerMile),
   });
   const plan = planTrip(route, toNumber(inputs.emptyMiles), stops);
+  const points = pointsFor(trip, weather, plan);
 
   return (
     <>
@@ -250,8 +258,12 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
             <div className="advice">
               <small><LuCircleCheck aria-hidden="true" />Best recommendation</small>
               <p className="best">{profit && loadVerdict(toNumber(inputs.rate), profit)} {(!profit || profit.profit > 0) && roadStep(plan)}</p>
-              <small><LuSparkles aria-hidden="true" />{advice ? "AI advice for your truck and load" : "For your truck and load"}</small>
-              <p>{advice === "loading" ? "Writing advice for this trip…" : advice ?? truckTip(trip.equipment, toNumber(trip.weight))}</p>
+              {points.length > 0 && (
+                <>
+                  <small><LuSparkles aria-hidden="true" />{advice ? "AI advice for your truck and load" : "For your truck and load"}</small>
+                  <p>{advice === "loading" ? "Writing advice for this trip…" : advice ?? points.join(" ")}</p>
+                </>
+              )}
             </div>
             <TripAdvice trip={trip} plan={plan} weather={weather} />
             {profit && <MoneyAdvice trip={trip} miles={route.distanceMiles} profit={profit} mpg={toNumber(truck.mpg)} fuelPrice={toNumber(garage.fuelPrice)} otherPerMile={toNumber(truck.otherPerMile)} fuelStop={plan.fuelStop} />}
