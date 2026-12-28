@@ -1,14 +1,15 @@
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
+import { claimTripPart } from "@/app/lib/server/tripLimits";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
 const MODEL = "gpt-4o-mini";
-const MAX_TOKENS = 2000;
+const MAX_TOKENS = 500;
 const TEMPERATURE = 0.3;
 const REQUEST_TIMEOUT_MS = 20_000;
-const MAX_PROMPT_CHARS = 12_000; // guards against runaway token cost from a bad caller
+const MAX_PROMPT_CHARS = 4_000; // guards against runaway token cost from a bad caller
 const MAX_RETRIES = 2;
 
 const SYSTEM_PROMPT =
@@ -94,8 +95,10 @@ async function requestCompletion(openai: OpenAI, prompt: string, attempt = 1): P
 // ── Route ─────────────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
-  const denied = await requirePlannerAccess(req);
-  if (denied) return denied;
+  const user = await requirePlannerAccess(req);
+  if (user instanceof NextResponse) return user;
+  // The free trial shows the planner's own advice, which costs nothing to make.
+  if (user.access.plan === "trial") return NextResponse.json({ error: "AI advice comes with a paid plan." }, { status: 403 });
 
   try {
     const body = await req.json().catch(() => null);
@@ -116,6 +119,8 @@ export async function POST(req: Request) {
     }
 
     const openai = getClient();
+    const refused = await claimTripPart(user, body.tripId, "ai");
+    if (refused) return refused;
     const raw = await requestCompletion(openai, prompt);
     const clean = stripCodeFences(raw);
 

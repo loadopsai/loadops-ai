@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
+import { requireInternalSecret } from "@/app/lib/server/requireInternalSecret";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -111,7 +111,8 @@ function parseIncidents(data: TomTomIncidentDetailsResponse): TrafficIncident[] 
 // ── Route ─────────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
-  const denied = await requirePlannerAccess(req);
+  // Switched off for visitors: it costs money, and only hidden pages use it.
+  const denied = requireInternalSecret(req);
   if (denied) return denied;
 
   try {

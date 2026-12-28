@@ -552,6 +552,69 @@
 .lo .stops-note { margin-bottom: 14px; font-size: 0.88rem; color: var(--txt3); }
 .lo .stop-card p { font-size: 0.86rem; color: var(--txt4); }
 .lo .map { display: block; width: 100%; height: 440px; border: 0; border-radius: 10px; background: var(--bg2); }
+/* The planner's three views */
+.lo .views { display: flex; gap: 6px; width: fit-content; max-width: 100%; margin-bottom: 20px; padding: 5px; border: 1px solid var(--border); border-radius: 13px; background: var(--white); box-shadow: var(--shadow-s); }
+.lo .views button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 7px 16px; border: 0; border-radius: 9px; background: none; font-size: 0.9rem; font-weight: 700; color: var(--txt3); cursor: pointer; }
+.lo .views button:hover { color: var(--txt); }
+.lo .views button[aria-current] { background: var(--blue); color: #fff; }
+.lo .views svg { font-size: 1.05rem; }
+.lo .views button[aria-current] .tab-lock { color: #fff; }
+.lo .rp-grid[hidden] { display: none; }
+.lo .views-body { display: grid; gap: 20px; }
+.lo .save-error { margin-top: 10px; }
+.lo .none { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.lo .none p { max-width: 520px; font-size: 0.94rem; color: var(--txt3); }
+
+/* My loads */
+.lo .offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 340px)); gap: 14px; list-style: none; }
+.lo .offers li { display: flex; flex-direction: column; padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg); }
+.lo .offers .best { border-color: var(--green-m); background: var(--green-l); }
+.lo .offer-marks { display: flex; flex-wrap: wrap; gap: 6px; min-height: 28px; }
+.lo .offer-marks .compare-best { margin: 0 0 8px; }
+.lo .compare-best.mile { background: var(--blue); }
+.lo .offers h3 { font-size: 1rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.35; overflow-wrap: anywhere; }
+.lo .offers small { font-size: 0.8rem; color: var(--txt3); }
+.lo .offer-keep { margin: 14px 0 12px; }
+.lo .offer-keep b { display: block; font-size: 2rem; font-weight: 800; letter-spacing: -0.05em; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--green-d); }
+.lo .offer-keep.loss b { color: var(--red); }
+.lo .offer-keep span { font-size: 0.8rem; color: var(--txt3); }
+.lo .offers dl { flex: 1; margin-bottom: 16px; border-top: 1px solid var(--border); font-size: 0.88rem; }
+.lo .offers dl div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.lo .offers dt { color: var(--txt3); }
+.lo .offers dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+.lo .load-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin-top: 8px; font-size: 0.84rem; color: var(--txt2); }
+.lo .load-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 8px; border: 0; background: none; font-size: 0.82rem; font-weight: 700; color: var(--txt3); cursor: pointer; }
+.lo .load-actions button:hover { color: var(--blue); }
+.lo .load-actions .danger { color: var(--red); }
+.lo .load-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+.lo .load-edit .wide { grid-column: 1 / -1; }
+.lo .history { display: grid; gap: 10px; list-style: none; }
+.lo .history li { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.lo .history .best { border-color: var(--green-m); background: var(--green-l); }
+.lo .history-row { display: flex; align-items: center; gap: 8px 18px; }
+.lo .history-row .compare-name { flex: 1; min-width: 0; }
+.lo .history-day { flex: none; width: 58px; font-size: 0.86rem; font-weight: 700; color: var(--txt2); }
+.lo .history small { font-size: 0.8rem; color: var(--txt3); }
+.lo .history .load-edit { max-width: 520px; }
+
+/* Weekly report */
+.lo .week-nav { display: flex; gap: 6px; }
+.lo .week-nav button { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 10px; background: none; font-size: 1.2rem; color: #fff; cursor: pointer; }
+.lo .week-nav button:disabled { opacity: 0.35; cursor: default; }
+.lo .week-total { padding: 20px; border: 1px solid var(--green-m); border-radius: 14px; background: var(--green-l); }
+.lo .week-total span { font-size: 0.88rem; font-weight: 600; color: var(--txt2); }
+.lo .week-total b { display: block; font-size: 2.6rem; font-weight: 800; letter-spacing: -0.05em; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--green-d); }
+.lo .week-total.loss { border-color: var(--red-m); background: var(--red-l); }
+.lo .week-total.loss b { color: var(--red); }
+.lo .week-total small { font-size: 0.86rem; color: var(--txt2); }
+.lo .up { font-weight: 700; }
+.lo .history .up { color: var(--green-d); }
+.lo .history .down { font-weight: 700; color: var(--red); }
+.lo .metrics.four { grid-template-columns: repeat(4, 1fr); }
+.lo .week-trucks p { font-size: 0.88rem; line-height: 1.5; color: var(--txt2); }
+.lo .week-trucks .compare-sum { min-width: 110px; }
+.lo .week-trucks .idle { color: var(--txt3); }
+
 .lo .rp-empty { min-height: 520px; padding: 24px 24px 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; }
 .lo .rp-empty p { max-width: 340px; font-size: 0.94rem; color: var(--txt3); }
 .lo .spinner { width: 34px; height: 34px; border: 3px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: lo-spin 0.75s linear infinite; }
@@ -626,6 +689,13 @@
   .lo .panel-head small { flex-basis: 100%; margin-left: 0; }
   .lo .fields, .lo .metrics { grid-template-columns: 1fr 1fr; }
   .lo .two { grid-template-columns: 1fr; }
+  .lo .views { width: 100%; }
+  .lo .views button { flex: auto; gap: 6px; padding-inline: 8px; font-size: 0.82rem; }
+  .lo .metrics.four { grid-template-columns: 1fr 1fr; }
+  .lo .history-row { flex-wrap: wrap; }
+  .lo .offer-marks { min-height: 0; }
+  .lo .history-day { width: 100%; }
+  .lo .week-trucks p:not(.idle) { order: 3; width: 100%; }
   .lo .compare li { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
   .lo .compare li .field { grid-row: 2; }
   .lo .compare li .btn { grid-row: 2; align-self: end; }

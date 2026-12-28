@@ -22,18 +22,20 @@ export function driverText(trip: TripForDriver, truckName: string, { route, stop
   return `${trip.pickup} to ${trip.delivery}
 ${[truckName, trip.equipment, trip.weight && `${Number(trip.weight).toLocaleString("en-US")} lbs`].filter(Boolean).join(", ")}
 ${route.distanceMiles.toLocaleString("en-US")} miles, ${route.driveHoursFormatted} by car. Allow more time for a truck.
-${suggested && `\nSUGGESTED STOPS (check parking first)\n${suggested}\n`}${list("FUEL AND TRUCK STOPS", stops?.fuelStops)}${list("REST AREAS", stops?.restStops)}${list("PLACES TO EAT", stops?.foodStops)}
+${suggested && `\nSUGGESTED STOPS (check parking first)\n${suggested}\n`}${list("FUEL AND TRUCK STOPS", stops.fuelStops)}${list("REST AREAS", stops.restStops)}${list("PLACES TO EAT", stops.foodStops)}
 Map: ${map}
 
 Drive with your truck GPS. This route does not check height, weight or road limits.`;
 }
 
-export default function DriverMessage({ text, hasFleet }: { text: string; hasFleet: boolean }) {
+export default function DriverMessage({ text, hasFleet, loading }: { text: string; hasFleet: boolean; loading: boolean }) {
   const [note, setNote] = useState("");
 
   if (!hasFleet) {
     return <FleetOnly title="Send this trip to your driver">Copy the route, stops and map as one message, without what the load pays.</FleetOnly>;
   }
+
+  if (loading) return <p className="stops-note">Looking for stops along the route…</p>;
 
   const copy = async () => {
     try {

@@ -1,14 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { getAccess } from "@/app/lib/access";
+import { getAccess, type Access } from "@/app/lib/access";
 import { paidPlanEnded } from "./paidPlan";
+
+export interface PlannerUser { id: string; email: string; access: Access }
 
 /**
  * Stops anyone who is not on a trial or paid plan from using the planner's
- * paid services (Google, AI, traffic). Returns a response to send back, or
- * null when the caller is allowed.
+ * services. Returns a response to send back, or the caller when they are allowed.
  */
-export async function requirePlannerAccess(req: Request): Promise<NextResponse | null> {
+export async function requirePlannerAccess(req: Request): Promise<NextResponse | PlannerUser> {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return NextResponse.json({ error: "Please log in to plan a trip." }, { status: 401 });
 
@@ -26,7 +27,7 @@ export async function requirePlannerAccess(req: Request): Promise<NextResponse |
   });
 
   const { data: { user } } = await supabase.auth.getUser(token);
-  if (!user) return NextResponse.json({ error: "Please log in again." }, { status: 401 });
+  if (!user?.email) return NextResponse.json({ error: "Please log in again." }, { status: 401 });
 
   const { data, error } = await supabase
     .from("user_plans")
@@ -43,5 +44,5 @@ export async function requirePlannerAccess(req: Request): Promise<NextResponse |
   if (!access.canUseRoutePlanner) {
     return NextResponse.json({ error: "Your trial or plan has ended. Choose a plan on the pricing page to keep planning trips." }, { status: 403 });
   }
-  return null;
+  return { id: user.id, email: user.email, access };
 }

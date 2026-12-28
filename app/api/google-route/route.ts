@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
+import { giveTripBack, startTrip, type StartedTrip } from "@/app/lib/server/tripLimits";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -22,11 +23,8 @@ const HOS_BREAK_TRIGGER_HOURS = 8;
 const HOS_MAX_DRIVING_HOURS = 11;
 
 const FETCH_TIMEOUT_MS = 12_000;
-
-// Simple in-memory cache (survives the warm Lambda lifetime, not across cold starts)
-const routeCache = new Map<string, { data: RouteResult; cachedAt: number }>();
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
-const CACHE_MAX_ENTRIES = 500; // crude bound so a busy instance can't grow this unbounded
+// Google charges more for a route with over 10 stops on the way.
+const MAX_WAYPOINTS = 10;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -47,7 +45,6 @@ interface RouteResult {
   economics:          RouteEconomics;
   compliance:         RouteCompliance;
   alternatives?:      AlternativeRoute[];
-  cachedAt?:          string;
 }
 
 interface RouteSummary {
@@ -265,28 +262,14 @@ function parseDuration(duration: string): number {
   return parseInt(duration.replace("s", ""), 10) || 0;
 }
 
-function pruneCache() {
-  const now = Date.now();
-  for (const [key, entry] of routeCache) {
-    if (now - entry.cachedAt >= CACHE_TTL_MS) routeCache.delete(key);
-  }
-  // If still oversized after removing expired entries, drop the oldest ones.
-  if (routeCache.size > CACHE_MAX_ENTRIES) {
-    const excess = routeCache.size - CACHE_MAX_ENTRIES;
-    const oldestKeys = [...routeCache.entries()]
-      .sort((a, b) => a[1].cachedAt - b[1].cachedAt)
-      .slice(0, excess)
-      .map(([key]) => key);
-    oldestKeys.forEach(key => routeCache.delete(key));
-  }
-}
-
 // ── Handler ───────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
-  const denied = await requirePlannerAccess(req);
-  if (denied) return denied;
+  const user = await requirePlannerAccess(req);
+  if (user instanceof NextResponse) return user;
 
+  let trip: StartedTrip | null = null;
+  let routeFound = false;
   try {
     // ── Parse & validate ──────────────────────────────────────────────────────
     let body: RequestBody;
@@ -316,6 +299,9 @@ export async function POST(req: NextRequest) {
     if (!destination?.trim()) {
       return NextResponse.json({ error: "Destination is required." }, { status: 400 });
     }
+    if (!Array.isArray(waypoints) || waypoints.length > MAX_WAYPOINTS) {
+      return NextResponse.json({ error: `A trip can have up to ${MAX_WAYPOINTS} stops on the way.` }, { status: 400 });
+    }
     if (truckMpg !== undefined && (typeof truckMpg !== "number" || truckMpg <= 0)) {
       return NextResponse.json({ error: "truckMpg must be a positive number." }, { status: 400 });
     }
@@ -333,27 +319,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // ── Cache check ───────────────────────────────────────────────────────────
-    // Include every input that affects the *returned economics*, not just the
-    // route geometry — ratePerMile/truckMpg/dieselPrice previously weren't part
-    // of the key, so a cached response could silently serve stale profit
-    // numbers computed under a different rate.
-    const cacheKey = JSON.stringify({
-      origin, destination, waypoints, avoidTolls, avoidHighways,
-      ratePerMile: ratePerMile ?? null,
-      truckMpg: truckMpg ?? null,
-      dieselPricePerGallon: dieselPricePerGallon ?? null,
-    });
-
-    pruneCache();
-
-    const cached = routeCache.get(cacheKey);
-    if (cached && Date.now() - cached.cachedAt < CACHE_TTL_MS) {
-      return NextResponse.json({
-        ...cached.data,
-        cachedAt: new Date(cached.cachedAt).toISOString(),
-      });
-    }
+    // ── Trip limit ────────────────────────────────────────────────────────────
+    const started = await startTrip(user);
+    if (started instanceof NextResponse) return started;
+    trip = started;
 
     // ── Fetch from Google ─────────────────────────────────────────────────────
     const payload = buildRoutePayload(
@@ -381,7 +350,7 @@ export async function POST(req: NextRequest) {
       }
       if (status === 429) {
         return NextResponse.json(
-          { error: "Google Maps quota exceeded. Try again in a moment." },
+          { error: "We have reached our route limit for now. Please try again later." },
           { status: 429 }
         );
       }
@@ -446,14 +415,8 @@ export async function POST(req: NextRequest) {
       alternatives: alternatives.length ? alternatives : undefined,
     };
 
-    // ── Cache & return ────────────────────────────────────────────────────────
-    routeCache.set(cacheKey, { data: result, cachedAt: Date.now() });
-
-    return NextResponse.json(result, {
-      headers: {
-        "Cache-Control": "private, max-age=300",
-      },
-    });
+    routeFound = true;
+    return NextResponse.json({ ...result, tripId: trip.id, tripsLeft: trip.left });
 
   } catch (err: unknown) {
     if (err instanceof HttpError) {
@@ -471,6 +434,9 @@ export async function POST(req: NextRequest) {
       { error: "An unexpected error occurred. Please try again." },
       { status: 500 }
     );
+  } finally {
+    // A trip with no route does not count against the limit.
+    if (trip && !routeFound) await giveTripBack(trip);
   }
 }
 

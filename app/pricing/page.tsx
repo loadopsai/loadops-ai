@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { LuCloudSun, LuFuel, LuMap, LuScale, LuSend, LuTruck, LuWallet } from "react-icons/lu";
+import { LuCalendarDays, LuCloudSun, LuColumns3, LuFuel, LuHistory, LuMap, LuScale, LuSend, LuTruck, LuWallet } from "react-icons/lu";
 import Faq from "@/app/component/site/Faq";
 import Plans from "@/app/component/site/Plans";
 import Points from "@/app/component/site/Points";
 import TrialBand from "@/app/component/site/TrialBand";
 import { FAQ } from "@/app/lib/faq";
+import { PLANS, TRIAL_OFFER } from "@/app/lib/plans";
 import planScreen from "@/app/screens/plan.webp";
 import trucksScreen from "@/app/screens/trucks.webp";
+import weekScreen from "@/app/screens/week.webp";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "The full route planner from $15 a month. Free for 7 days, no card needed.",
+  description: `The full route planner from $${PLANS[0].monthly.price} a month. ${TRIAL_OFFER}, no card needed.`,
 };
 
 export default function PricingPage() {
@@ -20,7 +22,7 @@ export default function PricingPage() {
       <section className="hero price-hero">
         <div className="badge green"><span className="dot" />Simple pricing</div>
         <h1>The full route planner,<br />from <em>$15 a month</em></h1>
-        <p className="hero-sub">Start with 7 free days. Pay only if it helps you pick better loads.</p>
+        <p className="hero-sub">One bad load can cost more than a month of Fleet. {TRIAL_OFFER}, then decide.</p>
         <Plans />
         <div className="proof"><span><b>No</b> setup fee</span><span><b>No</b> card for the trial</span><span><b>Cancel</b> anytime</span></div>
         <p className="fine">Pay with the same email you use to log in, so your plan switches on by itself. Payments are handled by Gumroad.</p>
@@ -51,14 +53,26 @@ export default function PricingPage() {
           ]} />
         </div>
       </section>
-      <section className="sec alt">
+      <section className="sec alt split">
+        <div>
+          <div className="eyebrow">Only in Fleet</div>
+          <h2>See what each truck <em>earned this week</em></h2>
+          <Points items={[
+            { icon: <LuCalendarDays />, title: "Weekly profit report", text: "Loads, miles, costs and profit for every truck, next to the week before." },
+            { icon: <LuColumns3 />, title: "Compare loads side by side", text: "Save the loads you are offered and see which one keeps you the most." },
+            { icon: <LuHistory />, title: "Trip history", text: "The loads you took, with the real miles, tolls and pay you enter." },
+          ]} />
+        </div>
+        <Image className="screen" src={weekScreen} alt="A weekly report with total profit, costs and miles, and what each of three trucks earned" sizes="(max-width: 960px) 92vw, 600px" />
+      </section>
+      <section className="sec">
         <div className="sec-head">
           <div className="eyebrow">Questions</div>
           <h2>Before you <em>pay</em></h2>
         </div>
         <Faq items={[
           FAQ.trialEnd,
-          { q: "What is the difference between the plans?", a: "Both include the full planner. Solo saves one truck. Fleet and dispatcher saves up to 5, shows which one earns the most on a load, and makes a trip message for your driver. The free trial includes everything in Fleet." },
+          { q: "What is the difference between the plans?", a: "Both include the full planner. Solo saves one truck. Fleet and dispatcher saves up to 5 and shows which one earns the most on a load. It also compares loads, keeps your trip history, gives you a weekly profit report for each truck and makes a trip message for your driver." },
           { q: "Can I move from Solo to Fleet?", a: "Yes. Buy Fleet with the same email, then cancel Solo from its Gumroad receipt so you do not pay for both. Your truck stays saved." },
           { q: "Does it renew?", a: "Yes. Monthly plans renew each month and yearly plans each year, until you cancel." },
           { q: "How do I cancel?", a: "Use the link in your Gumroad receipt, or email support@loadopsai.co and we will help you." },

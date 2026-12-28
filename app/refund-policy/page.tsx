@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Policy, { Items, Support } from "@/app/component/site/Policy";
-import { TRIAL_DAYS } from "@/app/lib/plans";
+import { TRIAL_DAYS, TRIAL_TRIPS } from "@/app/lib/plans";
 
 export const metadata: Metadata = { title: "Refund Policy", description: "How payments, cancelling and refunds work at LoadOps AI." };
 
@@ -10,9 +10,9 @@ export default function RefundPolicy() {
     <Policy
       title={<>Refund <em>Policy</em></>}
       intro="How payments, cancelling and refunds work."
-      summary={<>Try the planner free for {TRIAL_DAYS} days before you pay. You can cancel at any time. Payments are not refundable, except in the cases listed below.</>}
+      summary={<>Plan {TRIAL_TRIPS} trips free in your first {TRIAL_DAYS} days before you pay. You can cancel at any time. Payments are not refundable, except in the cases listed below.</>}
       sections={[
-        { id: "trial", title: "Free trial", body: <p>Every new account gets {TRIAL_DAYS} free days. We do not ask for a card, so nothing is charged when the trial ends. The planner locks until you choose a plan.</p> },
+        { id: "trial", title: "Free trial", body: <p>Every new account gets {TRIAL_TRIPS} free trips to use in the first {TRIAL_DAYS} days. We do not ask for a card, so nothing is charged when the trial ends. The planner locks until you choose a plan.</p> },
         { id: "payments", title: "Payments", body: (
           <>
             <p>Gumroad sells our plans and takes your payment. Plans are paid in advance and renew by themselves, each month or each year, until you cancel. The price is on our <Link href="/pricing">pricing page</Link>. Gumroad may add sales tax and will email your receipt.</p>

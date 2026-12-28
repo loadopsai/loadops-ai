@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decodePolyline, encodePolyline, locateOnRoute, milesAtPoints, splitRoute, spreadOut } from "@/app/lib/server/alongRoute";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
+import { claimTripPart } from "@/app/lib/server/tripLimits";
 
 // Finds truck stops, rest areas and places to eat along a planned route, using
 // Google Places "search along route":
@@ -12,7 +13,8 @@ const FIELDS = "places.id,places.displayName,places.location,places.shortFormatt
 const TIMEOUT_MS = 15_000;
 const MAX_POLYLINE_CHARS = 300_000;
 // Google returns at most 20 places per search, so a long trip is searched in two
-// halves. Each search is billed: a trip makes 3, or 6 when it is a long one.
+// halves. Each search is billed: fuel and rest stops take 2, or 4 on a long trip, and
+// places to eat take 1 or 2. The page asks for each group only when it is needed.
 const LONG_TRIP_MILES = 300;
 const MAX_MILES_OFF_ROUTE = 5;
 
@@ -43,11 +45,11 @@ async function searchAlong(encodedPolyline: string, search: object, apiKey: stri
 }
 
 export async function POST(req: NextRequest) {
-  const denied = await requirePlannerAccess(req);
-  if (denied) return denied;
+  const user = await requirePlannerAccess(req);
+  if (user instanceof NextResponse) return user;
 
   const body = await req.json().catch(() => null);
-  const { polyline, distanceMiles } = body ?? {};
+  const { polyline, distanceMiles, tripId, kind } = body ?? {};
   if (typeof polyline !== "string" || !polyline || polyline.length > MAX_POLYLINE_CHARS || !(distanceMiles > 0)) {
     return NextResponse.json({ error: "A planned route is required." }, { status: 400 });
   }
@@ -62,6 +64,10 @@ export async function POST(req: NextRequest) {
   const miles = milesAtPoints(points);
   const lineMiles = miles[miles.length - 1];
   if (!(lineMiles > 0)) return NextResponse.json({ error: "A planned route is required." }, { status: 400 });
+
+  if (kind !== "stops" && kind !== "food") return NextResponse.json({ error: "Choose which stops to find." }, { status: 400 });
+  const refused = await claimTripPart(user, tripId, kind);
+  if (refused) return refused;
 
   const parts = splitRoute(points, miles, distanceMiles > LONG_TRIP_MILES ? 2 : 1).map(encodePolyline);
   const stopsToShow = Math.min(8, Math.max(3, Math.round(distanceMiles / 100)));
@@ -87,8 +93,7 @@ export async function POST(req: NextRequest) {
     console.error("Stop search failed:", err);
     return null;
   });
-  const [fuelStops, restStops, foodStops] = await Promise.all([
-    optional(SEARCHES.fuelStops), optional(SEARCHES.restStops), optional(SEARCHES.foodStops),
-  ]);
-  return NextResponse.json({ fuelStops, restStops, foodStops });
+  if (kind === "food") return NextResponse.json({ foodStops: await optional(SEARCHES.foodStops) });
+  const [fuelStops, restStops] = await Promise.all([optional(SEARCHES.fuelStops), optional(SEARCHES.restStops)]);
+  return NextResponse.json({ fuelStops, restStops });
 }

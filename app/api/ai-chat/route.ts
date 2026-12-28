@@ -1,12 +1,13 @@
 import OpenAI from "openai";
-import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
+import { requireInternalSecret } from "@/app/lib/server/requireInternalSecret";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
 export async function POST(req: Request) {
-  const denied = await requirePlannerAccess(req);
+  // Switched off for visitors: it costs money, and only hidden pages use it.
+  const denied = requireInternalSecret(req);
   if (denied) return denied;
 
   try {

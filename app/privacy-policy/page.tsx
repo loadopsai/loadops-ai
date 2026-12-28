@@ -17,7 +17,7 @@ export default function PrivacyPolicy() {
         { id: "collect", title: "What we collect", body: (
           <Items>{[
             <><b>Your account.</b> Your email, your password in a scrambled form that we cannot read, whether you are a driver, carrier or dispatcher, and when you joined.</>,
-            <><b>Your trips.</b> Pickup, delivery, truck type, weight and what the load pays. We use these to make your plan and do not save them to your account. Our server records may hold the pickup and delivery places for a short time.</>,
+            <><b>Your trips.</b> Pickup, delivery, truck type, weight and what the load pays. We use these to make your plan. We save them to your account only when you press Save This Load. We also keep the time of each planned trip and your email, to count free trips and stop misuse. Our server records may hold the pickup and delivery places for a short time.</>,
             <><b>Your trucks.</b> The name, type, miles per gallon, fuel price and cost per mile you enter. We save them in your account.</>,
             <><b>Your plan.</b> Which plan you have, when it ends and the Gumroad sale number. We never see or keep your card number.</>,
             <><b>Your messages.</b> Your name, email and message when you write to us.</>,
@@ -40,7 +40,7 @@ export default function PrivacyPolicy() {
               <><b>OpenAI</b> receives the truck type and weight, and the pickup, delivery and weather when they matter for the load. It uses them to write short advice about your truck and load.</>,
               <><b>Open-Meteo</b> receives the pickup and delivery places to find the weather.</>,
               <><b>TomTom</b> receives the pickup location to check traffic.</>,
-              <><b>Supabase</b> stores accounts, saved trucks and plans.</>,
+              <><b>Supabase</b> stores accounts, saved trucks, saved loads and plans.</>,
               <><b>Vercel</b> hosts the website and keeps its server records.</>,
               <><b>Gumroad</b> takes payments. It tells us the email you paid with and which plan you bought.</>,
               <><b>Resend</b> delivers messages from our contact form.</>,
@@ -53,7 +53,7 @@ export default function PrivacyPolicy() {
         { id: "cookies", title: "Cookies and the Meta Pixel", body: <p>Our <Link href="/cookie-policy">Cookie Policy</Link> lists what is saved in your browser and how to turn it off. Some US states count the use of the Meta Pixel as sharing personal information for ads. You can stop it with a browser or add-on that blocks trackers, and limit how Meta uses it in the ad settings linked there.</p> },
         { id: "keep", title: "How long we keep it", body: (
           <Items>{[
-            "We keep your account, trucks and plan while your account is open.",
+            "We keep your account, trucks, saved loads and plan while your account is open. You can delete a saved load yourself at any time.",
             "When you ask us to delete your account, we delete your data within 30 days, except payment records we must keep by law.",
             "We keep support messages for as long as we need them to help you.",
           ]}</Items>

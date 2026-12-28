@@ -20,14 +20,14 @@ export interface Forecast { date: string; condition: string; icy: boolean; highF
 
 export interface Weather { pickup: WeatherPoint | null; delivery: WeatherPoint | null }
 export interface Stop { name: string; address: string; mapUrl: string; mile: number }
-/** null means that kind of stop could not be checked. */
-export interface Stops { fuelStops: Stop[] | null; restStops: Stop[] | null; foodStops: Stop[] | null }
+/** Each kind is missing until it is needed, and null when it could not be checked. */
+export interface Stops { fuelStops?: Stop[] | null; restStops?: Stop[] | null; foodStops?: Stop[] | null }
 export interface Traffic { currentSpeed: number; freeFlowSpeed: number; roadClosure: boolean }
 
 export interface LiveData {
   route: RouteInfo;
   weather: Weather | null;
-  stops: Stops | null;
+  stops: Stops;
   traffic: Traffic | null;
 }
 

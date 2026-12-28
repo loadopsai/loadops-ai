@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import AuthShell from "@/app/component/site/AuthShell";
 import PasswordField from "@/app/component/site/PasswordField";
 import { Recording } from "@/app/component/site/ProductVideo";
+import { TRIAL_OFFER } from "@/app/lib/plans";
 import { supabase } from "@/app/lib/supabase";
 
 type WithPixel = Window & { fbq?: (action: string, event: string) => void };
@@ -72,7 +73,7 @@ function SignupForm() {
   }
 
   return (
-    <AuthShell title="Start your free trial" note="Free for 7 days. No card needed." side={(
+    <AuthShell title="Start your free trial" note={`${TRIAL_OFFER}. No card needed.`} side={(
       <>
         <h2>Know the profit<br /><em>before you say yes</em></h2>
         <p>Enter a load. See the route, fuel cost, weather, stops and what is left for you.</p>

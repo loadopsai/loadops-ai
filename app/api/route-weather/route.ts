@@ -312,8 +312,8 @@ async function resolveLegWeather(rawLocation: string, leg: LocationLeg): Promise
 // ---------------------------------------------------------------------
 
 export async function POST(req: Request) {
-  const denied = await requirePlannerAccess(req);
-  if (denied) return denied;
+  const user = await requirePlannerAccess(req);
+  if (user instanceof NextResponse) return user;
 
   try {
     const body = await req.json().catch(() => null);

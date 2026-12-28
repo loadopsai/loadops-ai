@@ -40,11 +40,11 @@ export interface TripPlan {
   leave: { startHour: number; nightHour: number | null; arriveHour: number; arriveDay: number };
 }
 
-function pickStop(stops: Stops | null, position: number, mph: number, window: { from: number; to: number }, limitHours: number): PlannedStop {
+function pickStop(stops: Stops, position: number, mph: number, window: { from: number; to: number }, limitHours: number): PlannedStop {
   const near = (list: Stop[] | null | undefined) => (list ?? []).filter((s) =>
     s.mile > position + window.from * mph && s.mile <= position + window.to * mph && !NO_BIG_TRUCKS.test(s.name));
-  const truckStop = near(stops?.fuelStops).filter((s) => TRUCK_STOP.test(s.name)).at(-1);
-  const place = truckStop ?? near(stops?.restStops).at(-1) ?? null;
+  const truckStop = near(stops.fuelStops).filter((s) => TRUCK_STOP.test(s.name)).at(-1);
+  const place = truckStop ?? near(stops.restStops).at(-1) ?? null;
   const mile = place?.mile ?? Math.round(position + window.to * mph);
   return { mile, hoursIn: (mile - position) / mph, place, hasFuel: Boolean(truckStop), limitMile: Math.floor(position + limitHours * mph) };
 }
@@ -65,7 +65,7 @@ function pickStart(hoursToNight: number | null, hoursToArrive: number): TripPlan
 }
 
 /** `emptyMiles` are driven before pickup, so they use up part of the first day. */
-export function planTrip(route: { distanceMiles: number; driveHours: number }, emptyMiles: number, stops: Stops | null): TripPlan {
+export function planTrip(route: { distanceMiles: number; driveHours: number }, emptyMiles: number, stops: Stops): TripPlan {
   const carMph = route.driveHours > 0 ? route.distanceMiles / route.driveHours : TRUCK_MPH;
   const mph = Math.min(TRUCK_MPH, carMph);
   const nights: PlannedStop[] = [];
@@ -95,6 +95,9 @@ export function planTrip(route: { distanceMiles: number; driveHours: number }, e
     leave: pickStart(nights.length ? nights[0].hoursIn + (firstBreak ? BREAK_HOURS : 0) : null, driveHours + breaks * BREAK_HOURS + nights.length * NIGHT_HOURS),
   };
 }
+
+/** A short trip has no night or break to place, so it needs no stops until they are asked for. */
+export const needsStops = ({ nights, breakStop }: TripPlan) => nights.length > 0 || breakStop !== null;
 
 /** 17.4 becomes "5:30 PM". */
 export function clock(hour: number): string {

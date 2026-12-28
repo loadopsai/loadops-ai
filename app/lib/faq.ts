@@ -1,3 +1,5 @@
+import { TRIAL_DAYS, TRIAL_TRIPS } from "./plans";
+
 export const FAQ = {
   sources: {
     q: "Where do the numbers come from?",
@@ -12,7 +14,7 @@ export const FAQ = {
     a: "No. Use it to choose and plan the load, then drive with your truck GPS. Routes do not check truck height, weight or road limits.",
   },
   trialEnd: {
-    q: "What happens after the 7 days?",
-    a: "Nothing is charged, because we do not ask for a card. The planner locks until you choose a plan. Your saved trucks stay in your account.",
+    q: "How does the free trial work?",
+    a: `You can plan ${TRIAL_TRIPS} trips in your first ${TRIAL_DAYS} days, with everything in Fleet except the advice written by AI. We do not ask for a card, so nothing is charged when it ends. The planner then locks until you choose a plan, and your trucks and loads stay in your account.`,
   },
 };

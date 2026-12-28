@@ -9,7 +9,7 @@ import Points from "./component/site/Points";
 import ProfitCalculator from "./component/site/ProfitCalculator";
 import TrialBand from "./component/site/TrialBand";
 import { FAQ } from "./lib/faq";
-import { PLANS } from "./lib/plans";
+import { PLANS, TRIAL_OFFER, TRIAL_TRIPS } from "./lib/plans";
 
 const [SOLO, FLEET] = PLANS;
 
@@ -25,7 +25,7 @@ export default function HomePage() {
             <Link href="/signup" className="btn">Start Free Trial<LuArrowRight aria-hidden="true" /></Link>
             <Link href="/how-it-works" className="btn ghost">See How It Works</Link>
           </div>
-          <div className="proof"><span><b>7-day</b> free trial</span><span><b>No</b> card needed</span><span><b>Cancel</b> anytime</span></div>
+          <div className="proof"><span><b>{TRIAL_TRIPS} trips</b> free</span><span><b>No</b> card needed</span><span><b>Cancel</b> anytime</span></div>
         </div>
         <PlanMap />
       </section>
@@ -80,7 +80,7 @@ export default function HomePage() {
         <div className="sec-head center">
           <div className="eyebrow">Who it is for</div>
           <h2>Built for the people <em>who move freight.</em></h2>
-          <p className="sec-sub">Try the full planner free for 7 days. Keep it if it helps you pick better loads.</p>
+          <p className="sec-sub">{TRIAL_OFFER}. Keep it if it helps you pick better loads.</p>
         </div>
         <div className="roles">
           <div className="role">
@@ -100,7 +100,7 @@ export default function HomePage() {
               <p>Show your carriers what a load leaves them.</p>
               <div className="price"><b>${FLEET.monthly.price}</b> a month for up to 5 trucks</div>
             </div>
-            <ul className="ticks"><li>Save up to 5 trucks</li><li>See which truck earns the most</li><li>Send the trip to your driver</li><li>Works for 9 truck types</li></ul>
+            <ul className="ticks"><li>See which truck earns the most</li><li>Compare loads side by side</li><li>Get a weekly profit report for each truck</li><li>Send the trip to your driver</li></ul>
             <div className="role-foot"><Link href="/signup?role=dispatcher" className="btn wide purple">Join as Dispatcher<LuArrowRight aria-hidden="true" /></Link></div>
           </div>
         </div>

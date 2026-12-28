@@ -2,28 +2,78 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LuArrowRight, LuBanknote, LuBedDouble, LuCircleCheck, LuClock, LuCloudSun, LuCoffee, LuFlag, LuFuel, LuLayoutDashboard, LuMap, LuMapPin, LuMilestone, LuRuler, LuSparkles, LuSend, LuTrafficCone, LuTruck, LuLock, LuUndo2, LuUtensils, LuWallet } from "react-icons/lu";
+import { LuArrowRight, LuBanknote, LuBookmark, LuChartColumn, LuBedDouble, LuCircleCheck, LuClock, LuCloudSun, LuCoffee, LuFlag, LuFuel, LuLayoutDashboard, LuMap, LuMapPin, LuMilestone, LuRuler, LuSparkles, LuSend, LuTrafficCone, LuTruck, LuLock, LuUndo2, LuUtensils, LuWallet } from "react-icons/lu";
 import AuthShell from "@/app/component/site/AuthShell";
 import Plans from "@/app/component/site/Plans";
 import ProfitLines from "@/app/component/site/ProfitLines";
 import { routeMapUrl } from "@/app/lib/mapEmbed";
 import { calcProfit, toNumber, usd, usdPerMile, type TripProfit } from "@/app/lib/profit";
+import { TRIAL_TRIPS } from "@/app/lib/plans";
 import { supabase } from "@/app/lib/supabase";
 import { readGarage, saveGarage, TRUCK_TYPES, type Garage, type Truck } from "@/app/lib/trucks";
 import type { User } from "@supabase/supabase-js";
 import { usePlan } from "@/app/lib/usePlan";
 import { buildAdvicePrompt, readAdvice, type LiveData, type RouteInfo, type Stop, type Stops, type Traffic, type Weather, type WeatherPoint } from "./advice";
 import { loadPoints } from "./loadPoints";
+import type { NewLoad, SavedLoad } from "./savedLoads";
+import MyLoads from "./MyLoads";
+import SaveLoad from "./SaveLoad";
+import WeeklyReport from "./WeeklyReport";
 import DriverMessage, { driverText } from "./DriverMessage";
 import TruckCompare from "./TruckCompare";
-import { clock, forecastText, hoursText, loadVerdict, lookBy, mileText, planTrip, roadStep, tripForecast, TRUCK_MPH, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
+import { clock, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planTrip, roadStep, tripForecast, TRUCK_MPH, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
 import TruckForm from "./TruckForm";
 
 const SAVE_AFTER_MS = 700;
 const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight: "", fuelBudget: "", tolls: "" };
 
 type Trip = typeof START_TRIP;
-interface Result { trip: Trip & { equipment: string }; live: LiveData }
+interface Result {
+  trip: Trip & { equipment: string };
+  live: LiveData;
+  /** The planned trip that paid lookups are counted against. */
+  tripId: string | null;
+  plannedAt: number;
+}
+type StopKind = "stops" | "food";
+interface Failure { message: string; choosePlan?: boolean }
+
+class PlannerError extends Error {
+  choosePlan: boolean;
+  constructor(message: string, choosePlan = false) {
+    super(message);
+    this.choosePlan = choosePlan;
+  }
+}
+
+// Changing only the money, weight or truck keeps the route on screen, so it does not use up another trip.
+const REUSE_FOR_MS = 30 * 60 * 1000;
+const samePlace = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const canReuse = (old: Result, trip: Trip) =>
+  samePlace(old.trip.pickup, trip.pickup) && samePlace(old.trip.delivery, trip.delivery) && Date.now() - old.plannedAt < REUSE_FOR_MS;
+
+const VIEWS = [["plan", LuMap, "Plan a trip"], ["loads", LuBookmark, "My loads"], ["week", LuChartColumn, "Weekly report"]] as const;
+type View = (typeof VIEWS)[number][0];
+
+async function callPlanner<T>(path: string, body?: object, signal?: AbortSignal): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const res = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token ?? ""}` },
+    body: body && JSON.stringify(body),
+    signal,
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json) throw new PlannerError(json?.error || "The planner could not be reached. Please try again.", json?.choosePlan);
+  return json;
+}
+
+const findStops = (kind: StopKind, tripId: string | null, route: RouteInfo, signal?: AbortSignal) =>
+  callPlanner<Stops>("/api/route-stops", { kind, tripId, polyline: route.polyline, distanceMiles: route.distanceMiles }, signal)
+    .catch((err): Stops => {
+      if (!signal?.aborted) console.warn("Stops are missing:", err);
+      return kind === "food" ? { foodStops: null } : { fuelStops: null, restStops: null };
+    });
 
 const milesFromKm = (km: number) => Math.round(km * 0.621371);
 
@@ -50,7 +100,7 @@ export default function RoutePlannerPage() {
     return (
       <AuthShell title="Log in to plan a trip" note="Your route, weather, stops, fuel cost and profit in one plan.">
         <Link href="/login" className="btn wide">Log In<LuArrowRight aria-hidden="true" /></Link>
-        <p className="auth-swap">New here? <Link href="/signup">Start your 7-day free trial →</Link></p>
+        <p className="auth-swap">New here? <Link href="/signup">Start your free trial →</Link></p>
       </AuthShell>
     );
   }
@@ -82,7 +132,10 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
   // What the AI wrote. "loading" while it writes, null when it has nothing we can use.
   const [advice, setAdvice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<Failure | null>(null);
+  const [view, setView] = useState<View>("plan");
+  const [tripsLeft, setTripsLeft] = useState<number | null>(null);
+  const onTrial = trialEndsAt !== null;
   const current = useRef<AbortController | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
 
@@ -92,6 +145,23 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
   }, [result]);
 
   useEffect(() => () => current.current?.abort(), []);
+
+  useEffect(() => {
+    if (!onTrial) return;
+    let active = true;
+    callPlanner<{ tripsLeft: number | null }>("/api/trips-left").then((x) => active && setTripsLeft(x.tripsLeft), (err) => console.warn("Free trips were not counted:", err));
+    return () => { active = false; };
+  }, [onTrial]);
+
+  // Google charges for each search, so stops are looked up only when they are shown.
+  const asked = useRef(new Set<string>());
+  const showStops = async (kind: StopKind, from: Result) => {
+    const key = `${kind} ${from.plannedAt}`;
+    if (asked.current.has(key)) return;
+    asked.current.add(key);
+    const found = await findStops(kind, from.tripId, from.live.route);
+    setResult((now) => (now?.plannedAt === from.plannedAt ? { ...now, live: { ...now.live, stops: { ...now.live.stops, ...found } } } : now));
+  };
 
   const changeGarage = (next: Garage) => {
     setGarage(next);
@@ -111,60 +181,71 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
     current.current?.abort();
     const run = new AbortController();
     current.current = run;
-    setBusy(true);
-    setError("");
+    setError(null);
+    setAdvice(null);
+    const planned = { ...trip, equipment: truck.type };
 
-    const { data: { session } } = await supabase.auth.getSession();
-    const post = async <T,>(path: string, body: object): Promise<T> => {
-      const res = await fetch(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session?.access_token ?? ""}` },
-        body: JSON.stringify(body),
-        signal: run.signal,
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json) throw new Error(json?.error || "The planner could not be reached. Please try again.");
-      return json;
-    };
+    try {
+      let next: Result;
+      if (result && canReuse(result, trip)) {
+        next = { ...result, trip: planned };
+      } else {
+        setBusy(true);
+        next = await lookUp(planned, run.signal);
+      }
+      if (run.signal.aborted) return;
+      setResult(next);
+      setBusy(false);
+      // The free trial shows the planner's own advice, which costs nothing to make.
+      if (!onTrial) await writeAdvice(next, run.signal);
+    } catch (err) {
+      if (run.signal.aborted) return;
+      setError(err instanceof PlannerError ? err : { message: "The planner could not be reached. Please try again." });
+      setBusy(false);
+    }
+  };
+
+  const lookUp = async (planned: Result["trip"], signal: AbortSignal): Promise<Result> => {
+    const { pickup, delivery } = planned;
     const optional = <T,>(request: Promise<T>) => request.catch((err) => {
-      if (!run.signal.aborted) console.warn("Part of the plan is missing:", err);
+      if (!signal.aborted) console.warn("Part of the plan is missing:", err);
       return null;
     });
 
+    const { tripId, tripsLeft, ...route } = await callPlanner<RouteInfo & { tripId: string | null; tripsLeft: number | null }>("/api/google-route", { origin: pickup, destination: delivery }, signal);
+    if (onTrial) setTripsLeft(tripsLeft);
+    const plannedAt = Date.now();
+    const { origin } = route;
+    const [weather, stops, traffic] = await Promise.all([
+      optional(callPlanner<Weather>("/api/route-weather", { pickup, delivery }, signal)),
+      needsStops(planTrip(route, toNumber(planned.emptyMiles), {})) ? findStops("stops", tripId, route, signal) : {},
+      origin?.lat != null && origin?.lon != null ? optional(callPlanner<Traffic>("/api/route-traffic", { tripId, lat: origin.lat, lon: origin.lon }, signal)) : null,
+    ]);
+    if ("fuelStops" in stops) asked.current.add(`stops ${plannedAt}`);
+    return { trip: planned, live: { route, weather, stops, traffic }, tripId, plannedAt };
+  };
+
+  const writeAdvice = async ({ trip, live, tripId }: Result, signal: AbortSignal) => {
+    const points = pointsFor(trip, live.weather, planTrip(live.route, toNumber(trip.emptyMiles), live.stops));
+    if (!points.length) return;
+    setAdvice("loading");
     try {
-      const { pickup, delivery } = trip;
-      const planned = { ...trip, equipment: truck.type };
-      const weatherRequest = optional(post<Weather>("/api/route-weather", { pickup, delivery }));
-      const route = await post<RouteInfo>("/api/google-route", { origin: pickup, destination: delivery });
-      const [weather, stops, traffic] = await Promise.all([
-        weatherRequest,
-        optional(post<Stops>("/api/route-stops", { polyline: route.polyline, distanceMiles: route.distanceMiles })),
-        route.origin?.lat != null && route.origin?.lon != null
-          ? optional(post<Traffic>("/api/route-traffic", { lat: route.origin.lat, lon: route.origin.lon }))
-          : null,
-      ]);
-      if (run.signal.aborted) return;
-
-      const live = { route, weather, stops, traffic };
-      setResult({ trip: planned, live });
-      setAdvice("loading");
-      setBusy(false);
-
-      try {
-        const points = pointsFor(planned, weather, planTrip(route, toNumber(trip.emptyMiles), stops));
-        if (!points.length) return setAdvice(null);
-        const { result: text } = await post<{ result: string }>("/api/route-ai", { prompt: buildAdvicePrompt(planned.equipment, points) });
-        if (!run.signal.aborted) setAdvice(readAdvice(text, points));
-      } catch (err) {
-        if (run.signal.aborted) return;
-        console.warn("Advice is missing:", err);
-        setAdvice(null);
-      }
+      const { result: text } = await callPlanner<{ result: string }>("/api/route-ai", { tripId, prompt: buildAdvicePrompt(trip.equipment, points) }, signal);
+      if (!signal.aborted) setAdvice(readAdvice(text, points));
     } catch (err) {
-      if (run.signal.aborted) return;
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-      setBusy(false);
+      if (signal.aborted) return;
+      console.warn("Advice is missing:", err);
+      setAdvice(null);
     }
+  };
+
+  // Only fills the form. Nothing is looked up until they press the button.
+  const planAgain = (load: SavedLoad) => {
+    const amount = (n: number) => (n ? String(n) : "");
+    setTrip({ ...START_TRIP, pickup: load.pickup, delivery: load.delivery, rate: amount(load.rate), emptyMiles: amount(load.empty_miles), tolls: amount(load.tolls) });
+    if (garage.trucks.some((t) => t.id === load.truck_id)) setTruckId(load.truck_id);
+    setView("plan");
+    window.scrollTo({ top: 0 });
   };
 
   const field = (key: keyof Trip) => ({ value: trip[key], onChange: (e: React.ChangeEvent<HTMLInputElement>) => setTrip({ ...trip, [key]: e.target.value }) });
@@ -175,12 +256,18 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
       <div className="rp-head">
         <div>
           <div className="eyebrow"><span className="dot" />Route planner</div>
-          <h1>Plan your <em>next trip</em></h1>
-          <p>Enter the load and your truck. Get the route, weather, stops, fuel cost and profit.</p>
+          {view === "plan" && <><h1>Plan your <em>next trip</em></h1><p>Enter the load and your truck. Get the route, weather, stops, fuel cost and profit.</p></>}
+          {view === "loads" && <><h1>Pick your <em>best load</em></h1><p>See your saved loads side by side, and keep a history of the ones you took.</p></>}
+          {view === "week" && <><h1>See what each truck <em>earned</em></h1><p>Loads, miles, costs and profit, from Monday to Sunday.</p></>}
         </div>
-        {trialEndsAt && <div className="trial">Your free trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. It includes everything in Fleet. <Link href="/pricing">See plans</Link></div>}
+        {trialEndsAt && <div className="trial">{tripsLeft !== null && <><b>{tripsLeft} of {TRIAL_TRIPS} free trips left.</b> </>}Your trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. <Link href="/pricing">See plans</Link></div>}
       </div>
-      <div className="rp-grid">
+      <nav className="views" aria-label="Planner">
+        {VIEWS.map(([id, Icon, name]) => <button key={id} type="button" aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}><Icon aria-hidden="true" />{name}{id !== "plan" && !hasFleet && <LuLock aria-label="Fleet plan" className="tab-lock" />}</button>)}
+      </nav>
+      {view === "loads" && <MyLoads hasFleet={hasFleet} onPlan={() => setView("plan")} onPlanAgain={planAgain} />}
+      {view === "week" && <WeeklyReport hasFleet={hasFleet} garage={garage} />}
+      <div className="rp-grid" hidden={view !== "plan"}>
         <form onSubmit={plan} className="panel rp-form">
           <fieldset>
             <legend>The load</legend>
@@ -195,7 +282,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
           </fieldset>
           <TruckForm garage={garage} truck={truck} hasFleet={hasFleet} saveNote={saveNote} onPick={setTruckId} onChange={changeGarage} />
           <div className="rp-foot">
-            <div role="status">{error && <p className="msg bad">{error}</p>}</div>
+            <div role="status">{error && <p className="msg bad">{error.message}{error.choosePlan && <> <Link href="/pricing">See plans</Link></>}</p>}</div>
             <button className="btn wide" disabled={busy}>{busy ? "Planning…" : <>Plan This Trip<LuArrowRight aria-hidden="true" /></>}</button>
           </div>
         </form>
@@ -213,7 +300,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
             {busy ? (
               <div className="rp-empty"><div className="spinner" /><p>Getting your route, weather and stops…</p></div>
             ) : result ? (
-              <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} garage={garage} hasFleet={hasFleet} onPickTruck={setTruckId} advice={advice} />
+              <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} garage={garage} hasFleet={hasFleet} onPickTruck={setTruckId} advice={advice} onShowStops={showStops} onOpenLoads={() => { setView("loads"); window.scrollTo({ top: 0 }); }} />
             ) : (
               <div className="rp-empty"><div className="tile" aria-hidden="true"><LuMap /></div><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
             )}
@@ -226,8 +313,21 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
 
 const TABS = [[LuLayoutDashboard, "Overview"], [LuMap, "Map"], [LuBanknote, "Profit"], [LuBedDouble, "Stops"], [LuCloudSun, "Weather"], [LuTruck, "Trucks"], [LuSend, "Driver"]] as const;
 const FLEET_TABS = 5;
+const STOPS_TAB = 3, DRIVER_TAB = 6;
 
-function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice }: { result: Result; inputs: Trip; truck: Truck; garage: Garage; hasFleet: boolean; onPickTruck: (id: string) => void; advice: string | null }) {
+interface ResultsProps {
+  result: Result;
+  inputs: Trip;
+  truck: Truck;
+  garage: Garage;
+  hasFleet: boolean;
+  advice: string | null;
+  onPickTruck: (id: string) => void;
+  onShowStops: (kind: StopKind, from: Result) => void;
+  onOpenLoads: () => void;
+}
+
+function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck, onShowStops, onOpenLoads }: ResultsProps) {
   const [tab, setTab] = useState(0);
   const { trip, live: { route, weather, stops, traffic } } = result;
   // Money fields update the result as they are typed. Places need a new plan.
@@ -237,6 +337,20 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
   });
   const plan = planTrip(route, toNumber(inputs.emptyMiles), stops);
   const points = pointsFor(trip, weather, plan);
+
+  const listsStops = tab === STOPS_TAB || (tab === DRIVER_TAB && hasFleet);
+  const wantsStops = stops.fuelStops === undefined && (listsStops || needsStops(plan));
+  const wantsFood = stops.foodStops === undefined && listsStops;
+  useEffect(() => {
+    if (wantsStops) onShowStops("stops", result);
+    if (wantsFood) onShowStops("food", result);
+  });
+
+  const load: NewLoad = {
+    taken_on: null, pickup: trip.pickup.trim(), delivery: trip.delivery.trim(), truck_id: truck.id, truck_name: truck.name, truck_type: truck.type,
+    rate: toNumber(inputs.rate), loaded_miles: route.distanceMiles, empty_miles: toNumber(inputs.emptyMiles), tolls: toNumber(inputs.tolls),
+    mpg: toNumber(truck.mpg), fuel_price: toNumber(garage.fuelPrice), other_per_mile: toNumber(truck.otherPerMile),
+  };
 
   return (
     <>
@@ -254,6 +368,7 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
               <Metric icon={<LuBanknote />} value={profit ? usdPerMile(toNumber(inputs.rate) / profit.totalMiles) : "–"} label="Load pays per mile" />
               <Metric icon={<LuWallet />} value={profit ? usd(profit.profit) : "–"} label="Estimated profit" tone={!profit ? "" : profit.profit < 0 ? "bad" : "good"} />
             </div>
+            {profit && <SaveLoad load={load} hasFleet={hasFleet} onOpen={onOpenLoads} />}
             {profit && <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />}
             <div className="advice">
               <small><LuCircleCheck aria-hidden="true" />Best recommendation</small>
@@ -283,9 +398,9 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
         {tab === 3 && (
           <>
             <p className="stops-note">Stops in the order you reach them. Tap a name to open it in Google Maps, and check that your truck can park there.</p>
-            <StopsCard icon={<LuFuel />} title="Fuel and truck stops" stops={stops?.fuelStops} />
-            <StopsCard icon={<LuBedDouble />} title="Rest areas" stops={stops?.restStops} />
-            <StopsCard icon={<LuUtensils />} title="Places to eat, rated 4 stars or more" stops={stops?.foodStops} />
+            <StopsCard icon={<LuFuel />} title="Fuel and truck stops" stops={stops.fuelStops} />
+            <StopsCard icon={<LuBedDouble />} title="Rest areas" stops={stops.restStops} />
+            <StopsCard icon={<LuUtensils />} title="Places to eat, rated 4 stars or more" stops={stops.foodStops} />
           </>
         )}
         {tab === 4 && (
@@ -301,7 +416,7 @@ function Results({ result, inputs, truck, garage, hasFleet, onPickTruck, advice 
         )}
         {tab === 5 && <TruckCompare garage={garage} pickedId={truck.id} hasFleet={hasFleet} onPick={onPickTruck}
           load={{ rate: toNumber(inputs.rate), loadedMiles: route.distanceMiles, emptyMiles: inputs.emptyMiles, tolls: toNumber(inputs.tolls) }} />}
-        {tab === 6 && <DriverMessage hasFleet={hasFleet} text={driverText({ ...trip, equipment: truck.type }, truck.name, result.live, plan)} />}
+        {tab === 6 && <DriverMessage hasFleet={hasFleet} loading={wantsStops || wantsFood} text={driverText({ ...trip, equipment: truck.type }, truck.name, result.live, plan)} />}
         <p className="fine">All figures are estimates. This is not a truck GPS, so check height, weight and road limits before you drive.</p>
       </div>
     </>
@@ -403,7 +518,7 @@ function StopsCard({ icon, title, stops }: { icon: React.ReactNode; title: strin
             <div>{s.mapUrl ? <a href={s.mapUrl} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}<small>{s.address}</small></div>
           </li>
         ))}</ul>
-      ) : <p>{stops ? "None found close to this route." : "Not available right now."}</p>}
+      ) : <p>{stops ? "None found close to this route." : stops === undefined ? "Looking along your route…" : "Not available right now."}</p>}
     </section>
   );
 }

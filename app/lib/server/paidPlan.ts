@@ -6,7 +6,7 @@ const RETRY_AFTER_ERROR_MS = 5 * 60 * 1000;
 const MAX_REMEMBERED = 1000;
 
 /** Can change every row, so it must never reach the browser. */
-function adminClient() {
+export function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("Supabase server settings are missing");

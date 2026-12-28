@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { claimTripPart } from "@/app/lib/server/tripLimits";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 
 // ---------- Types ----------
@@ -52,8 +53,8 @@ function isValidCoordinate(value: unknown): value is number {
 // ---------- Route ----------
 
 export async function POST(req: NextRequest) {
-  const denied = await requirePlannerAccess(req);
-  if (denied) return denied;
+  const user = await requirePlannerAccess(req);
+  if (user instanceof NextResponse) return user;
 
   try {
     const apiKey = process.env.TOMTOM_API_KEY;
@@ -83,6 +84,9 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    const refused = await claimTripPart(user, body.tripId, "traffic");
+    if (refused) return refused;
 
     const url = `${TOMTOM_URL}?point=${lat},${lon}&key=${apiKey}`;
 
