@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { takeGoogleCalls } from "@/app/lib/server/googleCalls";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // This endpoint previously used OpenStreetMap Overpass, which frequently
@@ -227,6 +228,8 @@ export async function POST(req: NextRequest) {
     }
 
     const apiKey = requireApiKey();
+    // One search to find the pickup, then one each for fuel and rest stops.
+    if (!(await takeGoogleCalls("places", 3))) throw new HttpError(429, "Today's limit for finding stops is reached. Please try again tomorrow.");
     const origin = await geocode(pickup.trim(), apiKey);
 
     // Fuel and rest/truck stops are independent lookups — fetch in parallel
