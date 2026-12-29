@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
+import { takeGoogleCalls } from "@/app/lib/server/googleCalls";
 import { giveTripBack, startTrip, type StartedTrip } from "@/app/lib/server/tripLimits";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -218,6 +219,7 @@ async function fetchRoutes(
   apiKey: string,
   attempt: number = 1
 ): Promise<{ ok: boolean; status: number; data: GoogleRoutesApiResponse }> {
+  if (!(await takeGoogleCalls("routes", 1))) throw new HttpError(429, "Today's route limit is reached. Please try again tomorrow. This did not use up a trip.");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 

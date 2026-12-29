@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ALL_TRIALS_TRIPS_PER_DAY, PAID_TRIPS_PER_DAY, TRIAL_TRIPS } from "@/app/lib/plans";
+import { NOT_SET_UP } from "./googleCalls";
 import { adminClient } from "./paidPlan";
 import type { PlannerUser } from "./requirePlannerAccess";
 
@@ -9,9 +10,8 @@ import type { PlannerUser } from "./requirePlannerAccess";
 /** How many times one planned trip may use each paid lookup. */
 const PARTS = { stops: 1, food: 1, traffic: 1, ai: 5 };
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const NOT_SET_UP = ["PGRST202", "PGRST205", "42P01", "42883"];
 
-export interface StartedTrip { id: string | null; left: number | null }
+export interface StartedTrip { id: string; left: number | null }
 
 /** One mailbox can be written in many ways. This gives the same text for all of them. */
 export function samePerson(email: string): string {
@@ -20,15 +20,12 @@ export function samePerson(email: string): string {
   return ["gmail.com", "googlemail.com"].includes(domain) ? `${inbox.replaceAll(".", "")}@gmail.com` : `${inbox}@${domain}`;
 }
 
-/** Until planner-tables.sql has been run there is nothing to count with, so the planner works without limits. */
-function notSetUp(error: { code?: string }) {
-  if (!NOT_SET_UP.includes(error.code ?? "")) return false;
-  console.error("TRIP LIMITS ARE OFF: run supabase/planner-tables.sql in the Supabase SQL Editor.");
-  return true;
-}
-
-const failed = (what: string, error: { message: string }) => {
+/** When a trip cannot be counted, nothing paid is looked up. */
+const failed = (what: string, error: { message: string; code?: string }) => {
   console.error(`${what}:`, error.message);
+  if (NOT_SET_UP.includes(error.code ?? "")) {
+    return NextResponse.json({ error: "The planner is not switched on yet. Run planner-tables.sql in the Supabase SQL Editor, then try again." }, { status: 503 });
+  }
   return NextResponse.json({ error: "The planner could not be reached. Please try again." }, { status: 503 });
 };
 
@@ -39,7 +36,7 @@ export async function startTrip(user: PlannerUser): Promise<StartedTrip | NextRe
     p_user: user.id, p_person: samePerson(user.email), p_trial: trial,
     p_max: trial ? TRIAL_TRIPS : PAID_TRIPS_PER_DAY, p_site_max: ALL_TRIALS_TRIPS_PER_DAY,
   }).single<{ trip_id: string | null; trips_left: number; reached: "person" | "site" | null }>();
-  if (error) return notSetUp(error) ? { id: null, left: null } : failed("Could not count a trip", error);
+  if (error) return failed("Could not count a trip", error);
 
   const left = trial ? data.trips_left : null;
   if (data.trip_id) return { id: data.trip_id, left };
@@ -52,7 +49,6 @@ export async function startTrip(user: PlannerUser): Promise<StartedTrip | NextRe
 }
 
 export async function giveTripBack({ id }: StartedTrip) {
-  if (!id) return;
   const { error } = await adminClient().from("planned_trips").update({ failed: true }).eq("id", id);
   if (error) console.error("Could not give a trip back:", error.message);
 }
@@ -63,7 +59,7 @@ export async function claimTripPart(user: PlannerUser, tripId: unknown, part: ke
     p_trip: typeof tripId === "string" && UUID.test(tripId) ? tripId : null,
     p_user: user.id, p_part: part, p_max: PARTS[part],
   });
-  if (error) return notSetUp(error) ? null : failed("Could not check a trip", error);
+  if (error) return failed("Could not check a trip", error);
   return data ? null : NextResponse.json({ error: "Plan this trip again to load this part." }, { status: 403 });
 }
 

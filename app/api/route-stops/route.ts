@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decodePolyline, encodePolyline, locateOnRoute, milesAtPoints, splitRoute, spreadOut } from "@/app/lib/server/alongRoute";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
+import { takeGoogleCalls } from "@/app/lib/server/googleCalls";
 import { claimTripPart } from "@/app/lib/server/tripLimits";
 
 // Finds truck stops, rest areas and places to eat along a planned route, using
@@ -70,6 +71,10 @@ export async function POST(req: NextRequest) {
   if (refused) return refused;
 
   const parts = splitRoute(points, miles, distanceMiles > LONG_TRIP_MILES ? 2 : 1).map(encodePolyline);
+  const searches = kind === "food" ? [SEARCHES.foodStops] : [SEARCHES.fuelStops, SEARCHES.restStops];
+  if (!(await takeGoogleCalls("places", searches.length * parts.length))) {
+    return NextResponse.json({ error: "Today's limit for finding stops is reached. Please try again tomorrow." }, { status: 429 });
+  }
   const stopsToShow = Math.min(8, Math.max(3, Math.round(distanceMiles / 100)));
 
   const find = async (search: object) => {
@@ -93,7 +98,6 @@ export async function POST(req: NextRequest) {
     console.error("Stop search failed:", err);
     return null;
   });
-  if (kind === "food") return NextResponse.json({ foodStops: await optional(SEARCHES.foodStops) });
-  const [fuelStops, restStops] = await Promise.all([optional(SEARCHES.fuelStops), optional(SEARCHES.restStops)]);
-  return NextResponse.json({ fuelStops, restStops });
+  const [first, second] = await Promise.all(searches.map(optional));
+  return NextResponse.json(kind === "food" ? { foodStops: first } : { fuelStops: first, restStops: second });
 }

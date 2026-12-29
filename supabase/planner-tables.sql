@@ -104,3 +104,36 @@ revoke all on function public.start_trip(uuid, text, boolean, integer, integer) 
 revoke all on function public.use_trip_part(uuid, uuid, text, integer) from public, anon, authenticated;
 grant execute on function public.start_trip(uuid, text, boolean, integer, integer) to service_role;
 grant execute on function public.use_trip_part(uuid, uuid, text, integer) to service_role;
+
+-- 3. A count of every call to Google, so the whole site stays inside Google's free
+-- monthly amount. Only the website's server can read or change it.
+create table if not exists public.google_calls (
+  day date not null,
+  kind text not null,
+  used integer not null,
+  primary key (day, kind)
+);
+alter table public.google_calls enable row level security;
+revoke all on public.google_calls from anon, authenticated;
+grant select, insert, update, delete on public.google_calls to service_role;
+
+-- Counts calls before they are made. Gives back false, and counts nothing, when they
+-- would go over p_max for the day. Google's own day also ends at midnight Pacific time.
+create or replace function public.take_google_calls(p_kind text, p_count integer, p_max integer)
+returns boolean
+language sql set search_path = '' as $$
+  with taken as (
+    insert into public.google_calls as g (day, kind, used)
+    select (now() at time zone 'America/Los_Angeles')::date, p_kind, p_count
+    where p_count between 1 and p_max
+    on conflict (day, kind) do update set used = g.used + excluded.used
+      where g.used + excluded.used <= p_max
+    returning 1
+  )
+  select exists (select 1 from taken);
+$$;
+revoke all on function public.take_google_calls(text, integer, integer) from public, anon, authenticated;
+grant execute on function public.take_google_calls(text, integer, integer) to service_role;
+
+-- Lets the website see the new tables and functions right away.
+notify pgrst, 'reload schema';
