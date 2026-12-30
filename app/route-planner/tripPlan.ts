@@ -11,6 +11,11 @@ const MAX_DRIVE_HOURS = 11;
 const BREAK_AFTER_HOURS = 8;
 const NIGHT_HOURS = 10;
 const BREAK_HOURS = 0.5;
+// After a night's rest, a driver sets off between 4 AM and 10 PM.
+const SET_OFF_FROM = 4;
+const SET_OFF_UNTIL = 22;
+// How much an hour of extra waiting counts when start times are compared.
+const WAIT_COST = 0.2;
 
 // Map times can be for a car. Trucks average less once hills, limits and slow roads count.
 const TRUCK_MPH = 50;
@@ -44,11 +49,17 @@ export interface TripPlan {
   driveHours: number;
   /** The average speed the whole plan is made with. */
   mph: number;
+  /** The break on the first day, when that day needs one. */
   breakStop: PlannedStop | null;
+  /** The break on every day that needs one. */
+  breaks: (PlannedStop & { day: number })[];
   nights: PlannedStop[];
   fuelStop: Stop | null;
-  /** Clock times are local: the start at pickup, the arrival at delivery. */
-  leave: { hours: number; startHour: number; nightHour: number | null; arriveHour: number; arriveDay: number };
+  /**
+   * Clock times are local: the start and the nights in pickup time, the arrival in delivery time.
+   * Night hours count on from midnight before the start, so 28 is 4 AM the next day.
+   */
+  leave: { hours: number; startHour: number; nights: { stopHour: number; restedHour: number; setOffHour: number }[]; arriveHour: number; arriveDay: number };
 }
 
 function pickStop(stops: Stops, position: number, mph: number, window: { from: number; to: number }, limitHours: number): PlannedStop {
@@ -62,20 +73,35 @@ function pickStop(stops: Stops, position: number, mph: number, window: { from: n
   return { mile, hoursIn: (mile - position) / mph, place, hasFuel: Boolean(truckStop), isRestArea: Boolean(place) && !truckStop, limitMile: Math.floor(position + limitHours * mph) };
 }
 
-/** Picks a start time that avoids city rush hours, a late search for parking, and arriving at night. */
-function pickStart(hoursToNight: number | null, hoursToArrive: number, zoneShift: number): TripPlan["leave"] {
+/**
+ * Picks a start time that avoids city rush hours, a late search for parking, and arriving at
+ * night. `days` is the time on the road each day, with breaks. Nobody is asked to set off in the
+ * middle of the night, so a short night's rest is made longer until SET_OFF_FROM.
+ */
+function pickStart(days: number[], zoneShift: number): TripPlan["leave"] {
   const options = Array.from({ length: 11 }, (_, i) => i + 4).map((startHour) => {
-    const nightHour = hoursToNight == null ? null : startHour + hoursToNight;
-    const arrival = startHour + hoursToArrive + zoneShift;
+    let now = startHour, waited = 0;
+    const nights = days.slice(0, -1).map((hours) => {
+      const stopHour = now + hours;
+      const rested = stopHour + NIGHT_HOURS;
+      const hour = rested % 24;
+      const wait = hour < SET_OFF_FROM ? SET_OFF_FROM - hour : hour >= SET_OFF_UNTIL ? 24 - hour + SET_OFF_FROM : 0;
+      waited += wait;
+      now = rested + wait;
+      return { stopHour, restedHour: rested, setOffHour: now };
+    });
+    now += days[days.length - 1];
+    const arrival = now + zoneShift;
     const arriveHour = arrival % 24;
+    const firstNight = nights[0]?.stopHour;
     const cost =
       (startHour === 5 || startHour === 6 ? 0 : startHour <= 10 ? 1 : 2) +
       (arriveHour >= 9 && arriveHour <= 16 ? 0 : arriveHour >= 7 && arriveHour <= 17 ? 2 : 4) +
-      (nightHour == null || nightHour <= 18 ? 0 : nightHour <= 20 ? 2 : 4);
-    return { startHour, nightHour, arriveHour, arriveDay: Math.floor(arrival / 24), cost };
+      (firstNight === undefined || firstNight <= 18 ? 0 : firstNight <= 20 ? 2 : 4) +
+      waited * WAIT_COST;
+    return { cost, leave: { hours: now - startHour, startHour, nights, arriveHour, arriveDay: Math.floor(arrival / 24) } };
   });
-  const { startHour, nightHour, arriveHour, arriveDay } = options.reduce((best, x) => (x.cost < best.cost ? x : best));
-  return { hours: hoursToArrive, startHour, nightHour, arriveHour, arriveDay };
+  return options.reduce((best, x) => (x.cost < best.cost ? x : best)).leave;
 }
 
 /**
@@ -86,11 +112,14 @@ export function planTrip(route: { distanceMiles: number; driveHours: number }, e
   const carMph = route.driveHours > 0 ? route.distanceMiles / route.driveHours : TRUCK_MPH;
   const mph = Math.min(TRUCK_MPH, carMph);
   const nights: PlannedStop[] = [];
-  let position = -emptyMiles, breaks = 0, breakStop: PlannedStop | null = null;
+  const breaks: TripPlan["breaks"] = [];
+  const days: number[] = [];
+  let position = -emptyMiles;
   const driveDay = (to: number) => {
-    if ((to - position) / mph <= BREAK_AFTER_HOURS) return;
-    breaks++;
-    if (!nights.length) breakStop = pickStop(stops, position, mph, BREAK_WINDOW, BREAK_AFTER_HOURS);
+    const hours = (to - position) / mph;
+    const needsBreak = hours > BREAK_AFTER_HOURS;
+    if (needsBreak) breaks.push({ ...pickStop(stops, position, mph, BREAK_WINDOW, BREAK_AFTER_HOURS), day: days.length + 1 });
+    days.push(hours + (needsBreak ? BREAK_HOURS : 0));
   };
 
   while ((route.distanceMiles - position) / mph > MAX_DRIVE_HOURS) {
@@ -102,21 +131,22 @@ export function planTrip(route: { distanceMiles: number; driveHours: number }, e
   driveDay(route.distanceMiles);
 
   const driveHours = (route.distanceMiles + emptyMiles) / mph;
-  const firstBreak = breakStop as PlannedStop | null;
+  const firstBreak = breaks.find((s) => s.day === 1) ?? null;
   const planned = [...nights, ...(firstBreak ? [firstBreak] : [])].find((s) => s.hasFuel);
   return {
     driveHours,
     mph,
     breakStop: firstBreak,
+    breaks,
     nights,
     fuelStop: planned?.place ?? null,
-    leave: pickStart(nights.length ? nights[0].hoursIn + (firstBreak ? BREAK_HOURS : 0) : null, driveHours + breaks * BREAK_HOURS + nights.length * NIGHT_HOURS, zoneShift),
+    leave: pickStart(days, zoneShift),
   };
 }
 
 /** The stops worth listing: some spread over the trip, and every one the plan names. */
-export function stopsToList(stops: Stops, { nights, breakStop }: TripPlan): Stops {
-  const named = [...nights, breakStop].map((s) => s?.place);
+export function stopsToList(stops: Stops, { nights, breaks }: TripPlan): Stops {
+  const named = [...nights, ...breaks].map((s) => s.place);
   const list = (all: Stop[] | null | undefined) => all?.filter((s) => s.main !== false || named.includes(s)) ?? all;
   return { ...stops, fuelStops: list(stops.fuelStops), restStops: list(stops.restStops) };
 }
@@ -124,9 +154,9 @@ export function stopsToList(stops: Stops, { nights, breakStop }: TripPlan): Stop
 /** A short trip has no night or break to place, so it needs no stops until they are asked for. */
 export const needsStops = ({ nights, breakStop }: TripPlan) => nights.length > 0 || breakStop !== null;
 
-/** 17.4 becomes "5:30 PM". */
-export function clock(hour: number): string {
-  const half = Math.round(hour * 2) / 2 % 24;
+/** 17.4 becomes "5:30 PM". `late` never gives an earlier time than the real one, for arrivals. */
+export function clock(hour: number, late = false): string {
+  const half = (late ? Math.ceil(hour * 2 - 0.05) : Math.round(hour * 2)) / 2 % 24;
   const h = Math.floor(half);
   return `${h % 12 || 12}${half % 1 ? ":30" : ""} ${h < 12 ? "AM" : "PM"}`;
 }

@@ -458,19 +458,24 @@ function StopPick({ stop }: { stop: PlannedStop }) {
 }
 
 function TripAdvice({ trip, route, plan, weather }: { trip: { pickup: string; delivery: string; equipment: string }; route: RouteInfo; plan: TripPlan; weather: Weather | null }) {
-  const { leave, nights, breakStop, mph } = plan;
+  const { leave, nights, breakStop, breaks, mph } = plan;
+  const [firstNight] = leave.nights;
+  // In a trip across time zones, say whose clock the nights are in.
+  const pickupClock = leave.nights.length && zoneShift(weather) ? ", pickup time" : "";
   const slowerThanMap = route.distanceMiles / route.driveHours > mph + 1;
   const forecast = forecastLines(trip, weather, leave.arriveDay);
   const day = ["the same day", "the next day"][leave.arriveDay] ?? `${leave.arriveDay} days later`;
   return (
     <>
       <Info icon={<LuClock />} title="When to leave">
-        Start around {clock(leave.startHour)}. {leave.nightHour != null && `You would stop for the ${nights.length > 1 ? "first " : ""}night about ${clock(leave.nightHour)}${leave.nightHour <= 18 ? ", before truck parking gets busy" : ""}. `}
-        You would deliver about {clock(leave.arriveHour)} {day}, local time. Add time for loading, fuel and traffic, and check this against your appointments.
+        Start around {clock(leave.startHour)}. {firstNight && `You would stop for the ${nights.length > 1 ? "first " : ""}night about ${clock(firstNight.stopHour)}${firstNight.stopHour <= 18 ? ", before truck parking gets busy" : ""}. `}
+        {nights.length === 1 && `Set off again about ${clock(firstNight.setOffHour)}${pickupClock}. `}
+        {nights.length === 1 && firstNight.setOffHour - firstNight.restedHour >= 1 && `If you must deliver sooner, your 10 hours off end about ${clock(firstNight.restedHour, true)}. `}
+        You would deliver about {clock(leave.arriveHour, true)} {day}, local time. Add time for loading, fuel and traffic, and check this against your appointments.
       </Info>
       {nights.length > 0 && (
         <Info icon={<LuBedDouble />} title={nights.length > 1 ? "Where to stop each night" : "Where to stop overnight"} tone="amber">
-          {nights.map((night, i) => <span key={night.mile} className="night">{nights.length > 1 && `Night ${i + 1}: `}<StopPick stop={night} />.</span>)}
+          {nights.map((night, i) => <span key={night.mile} className="night">{nights.length > 1 && `Night ${i + 1}: `}<StopPick stop={night} />.{nights.length > 1 && ` Stop about ${clock(leave.nights[i].stopHour)}, set off again about ${clock(leave.nights[i].setOffHour)}${pickupClock}.`}</span>)}
           The 11-hour driving limit comes at about {mileText(nights[0].limitMile)}{nights.length > 1 && " on the first day"}. We cannot see free parking, so {nights.some((n) => n.isRestArea) ? "have a second place ready. Some states limit how long you can stay at a rest area" : "call ahead"}.
         </Info>
       )}
@@ -478,6 +483,7 @@ function TripAdvice({ trip, route, plan, weather }: { trip: { pickup: string; de
         {breakStop
           ? <>You need a 30-minute break before 8 hours of driving are up. {breakStop.place && "A good place: "}<StopPick stop={breakStop} />.</>
           : `${nights.length ? "Your first day" : "This trip"} is under 8 hours of driving, so the 30-minute break rule does not apply${nights.length ? " that day" : ""}. Rest when you are tired.`}
+        {breaks.filter((s) => s.day > 1).map((s) => <span key={s.day} className="night">Day {s.day} needs a 30-minute break too: <StopPick stop={s} />.</span>)}
         {" "}This is for one rested driver, at about {Math.round(mph)} mph on average: {drivingText(plan)} of driving in all, counting any empty miles.{slowerThanMap && ` With no delays the map says ${route.driveHoursFormatted}, but hills, slow roads and traffic add time.`}
         {trip.equipment === "Sprinter/Cargo Van" && " These limits may not apply to a small van, but they are a safe guide."}
       </Info>

@@ -39,6 +39,8 @@ const TOMTOM_MAX_DETOUR_SECONDS = 600;
 const REST_AREA_DETOUR_SECONDS = 300;
 /** Sent for choosing where to stop. The page lists only the main ones. */
 const MOST_STOPS = 60;
+/** Map services list some toll and bridge plazas as rest areas. Trucks cannot rest there. */
+const isTollPlaza = (name: string) => /\b(toll|bridge|tunnel)\b/i.test(name) && !/\b(rest|service|welcome|travel)\b/i.test(name);
 const TOMTOM_GROUPS = { truckStops: "7358", restAreas: "7395", fuel: "7311", food: "7315" };
 /** With fewer truck stops than this, normal fuel stations are listed too. */
 const FEW_TRUCK_STOPS = 3;
@@ -135,7 +137,7 @@ export async function POST(req: NextRequest) {
       if (found.length >= FEW_TRUCK_STOPS) return found;
       return [...found, ...await find("fuel").catch((err) => { console.error("Fuel search failed:", err); return []; })];
     };
-    const [fuelStops, restStops] = await Promise.all([optional(truckStops(), true), optional(find("restAreas").then((places) => places.filter((place) => !isTruckStop(place.name))))]);
+    const [fuelStops, restStops] = await Promise.all([optional(truckStops(), true), optional(find("restAreas").then((places) => places.filter(({ name }) => !isTruckStop(name) && !isTollPlaza(name))))]);
     return NextResponse.json({ fuelStops, restStops });
   }
 

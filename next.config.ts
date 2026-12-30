@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { HIDDEN_PAGES } from "./app/lib/hiddenPages";
+import { MAP_HOST } from "./app/route-planner/mapStyle";
 import { MAP_SERVICE } from "./app/lib/mapService";
 
 // The planner cannot plan a trip without this key, so a deployment without it must not replace a working one.
@@ -25,7 +26,9 @@ const contentRules = [
   "font-src 'self' https://fonts.gstatic.com",
   `img-src 'self' data: blob: https://www.facebook.com ${supabase}`,
   `media-src 'self' blob: ${supabase}`,
-  `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")} https://www.facebook.com https://connect.facebook.net${dev ? " ws:" : ""}`,
+  `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")} https://www.facebook.com https://connect.facebook.net ${MAP_HOST}${dev ? " ws:" : ""}`,
+  // The planner map does its drawing work in the background.
+  "worker-src 'self' blob:",
   "frame-src https://www.google.com https://www.facebook.com",
   "form-action 'self' https://www.facebook.com",
   "frame-ancestors 'none'",

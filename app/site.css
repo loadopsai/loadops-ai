@@ -553,20 +553,25 @@
 .lo .stop-card p { font-size: 0.86rem; color: var(--txt4); }
 .lo .map { display: block; width: 100%; height: 440px; border: 0; border-radius: 10px; background: var(--bg2); }
 .lo .map-box { position: relative; }
-.lo div.map { position: relative; z-index: 0; height: 560px; border: 1px solid var(--border); background: #dfe9f3; font-family: inherit; }
-.lo .map-box > button { position: absolute; top: 12px; right: 12px; z-index: 1; min-height: 38px; padding: 6px 14px; border: 0; border-radius: 9px; background: var(--white); box-shadow: 0 2px 10px rgba(15, 21, 32, 0.25); font-size: 0.84rem; font-weight: 700; color: var(--txt); cursor: pointer; }
+.lo div.map { position: relative; z-index: 0; height: 560px; border: 1px solid var(--border); background: #f7f8fa; font-family: inherit; }
+.lo .map-box > button { position: absolute; top: 12px; left: 12px; z-index: 1; min-height: 38px; padding: 6px 14px; border: 0; border-radius: 9px; background: var(--white); box-shadow: 0 1px 6px rgba(15, 21, 32, 0.22); font-size: 0.84rem; font-weight: 700; color: var(--txt); cursor: pointer; }
 .lo .map-box > button:hover { color: var(--blue); }
-.lo .map .leaflet-bar { border: 0; border-radius: 9px; overflow: hidden; box-shadow: 0 2px 10px rgba(15, 21, 32, 0.25); }
-.lo .map .leaflet-bar a { width: 38px; height: 38px; line-height: 38px; font-size: 1.25rem; color: var(--txt); }
-.lo .map .leaflet-control-attribution { font-size: 0.68rem; }
-.lo .map .leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: var(--shadow-m); }
-.lo .map .leaflet-popup-content { margin: 12px 16px; font-size: 0.86rem; line-height: 1.5; color: var(--txt3); }
-.lo .map .leaflet-popup-content b { font-size: 0.94rem; color: var(--txt); }
-.lo .map-pin i { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border: 2.5px solid #fff; border-radius: 50%; box-shadow: 0 3px 9px rgba(15, 21, 32, 0.4); color: #fff; }
-.lo .map-pin i::after { content: ""; position: absolute; top: calc(100% - 1px); left: 50%; border: 6px solid transparent; border-top: 8px solid #fff; border-bottom: 0; transform: translateX(-50%); }
-.lo .map-pin.stop i { transform-origin: 50% calc(100% + 5px); transition: transform 0.15s; }
-.lo .far .map-pin.stop i { transform: scale(0.42); }
+.lo .map-failed { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; color: var(--txt3); }
+.lo .map .maplibregl-ctrl-group { border-radius: 9px; box-shadow: 0 1px 6px rgba(15, 21, 32, 0.22); }
+.lo .map .maplibregl-ctrl-group button { width: 38px; height: 38px; }
+.lo .map .maplibregl-ctrl-attrib { background: rgba(255, 255, 255, 0.75); font-size: 0.66rem; }
+.lo .map .maplibregl-popup-content { padding: 12px 16px; border-radius: 12px; box-shadow: var(--shadow-m); font-family: inherit; font-size: 0.86rem; line-height: 1.5; color: var(--txt3); }
+.lo .map .maplibregl-popup-content b { font-size: 0.94rem; color: var(--txt); }
+.lo .map-pin { padding: 0; border: 0; background: none; font: inherit; color: #fff; cursor: pointer; }
+.lo .map-pin.big { z-index: 2; }
+.lo .map-pin i { position: relative; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 auto 6px; border: 2px solid #fff; border-radius: 50%; background: var(--pin); box-shadow: 0 1px 5px rgba(15, 21, 32, 0.35); }
+.lo .map-pin.big i { width: 36px; height: 36px; }
+.lo .map-pin i::after { content: ""; position: absolute; top: calc(100% + 1px); left: 50%; border: 5px solid transparent; border-top: 6px solid var(--pin); border-bottom: 0; transform: translateX(-50%); }
+.lo .map-pin span { display: block; width: max-content; max-width: 150px; margin: 0 auto 5px; padding: 2px 9px; overflow: hidden; border-radius: 7px; background: #fff; box-shadow: 0 1px 5px rgba(15, 21, 32, 0.25); font-size: 0.78rem; font-weight: 700; line-height: 1.6; text-overflow: ellipsis; white-space: nowrap; color: var(--txt); }
 .lo .map-pin svg { width: 54%; height: 54%; }
+/* On the whole trip each stop is a white dot with a coloured ring, centred on the road. */
+.lo .far .map-pin:not(.big) i { width: 13px; height: 13px; margin-bottom: -6px; border: 3px solid var(--pin); background: #fff; box-shadow: 0 0 0 1.5px #fff; }
+.lo .far .map-pin:not(.big) i::after, .lo .far .map-pin:not(.big) svg { display: none; }
 .lo .map-key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0; list-style: none; font-size: 0.86rem; font-weight: 600; color: var(--txt2); }
 .lo .map-key li { display: inline-flex; align-items: center; gap: 8px; }
 .lo .map-key i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; }
@@ -696,7 +701,7 @@
   .lo .check-map { height: 260px; }
   .lo .rp-body .map { width: calc(100% + 40px); height: 260px; margin: -18px -20px 0; border-radius: 0; }
   .lo .rp-body div.map { height: 400px; border-width: 0 0 1px; }
-  .lo .map-box > button { right: -8px; }
+  .lo .map-box > button { left: -8px; }
   .lo .shot-screen { height: 356px; }
   .lo .bill-row, .lo .bill-end { padding-inline: 18px; gap: 12px; }
   .lo .policy-content { padding: 24px 20px; border-radius: 18px; }

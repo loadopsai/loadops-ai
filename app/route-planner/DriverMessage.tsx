@@ -17,8 +17,11 @@ const planned = (label: string, stop: PlannedStop) =>
 
 /** The trip as plain text. It never includes what the load pays or the profit. */
 export function driverText(trip: TripForDriver, truckName: string, { route, stops }: LiveData, plan: TripPlan): string {
-  const { nights, breakStop } = plan;
-  const suggested = [breakStop && planned("30-minute break", breakStop), ...nights.map((n, i) => planned(nights.length > 1 ? `Night ${i + 1}` : "Overnight", n))].filter(Boolean).join("\n");
+  const { nights, breaks } = plan;
+  const suggested = [
+    ...breaks.map((stop) => ({ label: "30-minute break", stop })),
+    ...nights.map((stop, i) => ({ label: nights.length > 1 ? `Night ${i + 1}` : "Overnight", stop })),
+  ].sort((a, b) => a.stop.mile - b.stop.mile).map(({ label, stop }) => planned(label, stop)).join("\n");
   // Google does not allow links from another map service's route to its own map.
   const map = MAP_SERVICE === "google" && `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: trip.pickup, destination: trip.delivery, travelmode: "driving" })}`;
   return `${trip.pickup} to ${trip.delivery}
