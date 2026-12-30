@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = token ? await adminClient().auth.getUser(token) : { data: { user: null } };
   if (!user) return only("Please log in first.", 401);
   if (!GEOAPIFY_API_KEY?.trim() || !GOOGLE_MAPS_API_KEY) {
-    return only(`${GOOGLE_MAPS_API_KEY ? "GEOAPIFY_API_KEY" : "GOOGLE_MAPS_API_KEY"} is not saved in Netlify yet, or the site was not deployed after you saved it.`, 503);
+    return only(`${GOOGLE_MAPS_API_KEY ? "GEOAPIFY_API_KEY" : "GOOGLE_MAPS_API_KEY"} is not saved in Netlify yet, or the site was not deployed after you saved it. (${process.env.DEPLOYMENT})`, 503);
   }
 
   const { trip, source } = (await req.json().catch(() => null)) ?? {};
