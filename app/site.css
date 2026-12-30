@@ -552,11 +552,25 @@
 .lo .stops-note { margin-bottom: 14px; font-size: 0.88rem; color: var(--txt3); }
 .lo .stop-card p { font-size: 0.86rem; color: var(--txt4); }
 .lo .map { display: block; width: 100%; height: 440px; border: 0; border-radius: 10px; background: var(--bg2); }
-.lo div.map { position: relative; z-index: 0; font-family: inherit; }
-.lo .map .leaflet-popup-content { font-size: 0.86rem; line-height: 1.5; }
-.lo .map-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0; list-style: none; font-size: 0.84rem; color: var(--txt3); }
-.lo .map-key li { display: inline-flex; align-items: center; gap: 7px; }
-.lo .map-key i { width: 11px; height: 11px; border-radius: 50%; }
+.lo .map-box { position: relative; }
+.lo div.map { position: relative; z-index: 0; height: 560px; border: 1px solid var(--border); background: #dfe9f3; font-family: inherit; }
+.lo .map-box > button { position: absolute; top: 12px; right: 12px; z-index: 1; min-height: 38px; padding: 6px 14px; border: 0; border-radius: 9px; background: var(--white); box-shadow: 0 2px 10px rgba(15, 21, 32, 0.25); font-size: 0.84rem; font-weight: 700; color: var(--txt); cursor: pointer; }
+.lo .map-box > button:hover { color: var(--blue); }
+.lo .map .leaflet-bar { border: 0; border-radius: 9px; overflow: hidden; box-shadow: 0 2px 10px rgba(15, 21, 32, 0.25); }
+.lo .map .leaflet-bar a { width: 38px; height: 38px; line-height: 38px; font-size: 1.25rem; color: var(--txt); }
+.lo .map .leaflet-control-attribution { font-size: 0.68rem; }
+.lo .map .leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: var(--shadow-m); }
+.lo .map .leaflet-popup-content { margin: 12px 16px; font-size: 0.86rem; line-height: 1.5; color: var(--txt3); }
+.lo .map .leaflet-popup-content b { font-size: 0.94rem; color: var(--txt); }
+.lo .map-pin i { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border: 2.5px solid #fff; border-radius: 50%; box-shadow: 0 3px 9px rgba(15, 21, 32, 0.4); color: #fff; }
+.lo .map-pin i::after { content: ""; position: absolute; top: calc(100% - 1px); left: 50%; border: 6px solid transparent; border-top: 8px solid #fff; border-bottom: 0; transform: translateX(-50%); }
+.lo .map-pin.stop i { transform-origin: 50% calc(100% + 5px); transition: transform 0.15s; }
+.lo .far .map-pin.stop i { transform: scale(0.42); }
+.lo .map-pin svg { width: 54%; height: 54%; }
+.lo .map-key { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0; list-style: none; font-size: 0.86rem; font-weight: 600; color: var(--txt2); }
+.lo .map-key li { display: inline-flex; align-items: center; gap: 8px; }
+.lo .map-key i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; }
+.lo .map-key svg { width: 13px; height: 13px; }
 .lo .save-load { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .lo .save-load .field { flex: 0 1 250px; }
 .lo .save-load [role="status"]:not(:empty) { flex-basis: 100%; }
@@ -681,6 +695,8 @@
   /* Google picks the zoom from the height, so a taller map on a phone cuts off both ends of the route. */
   .lo .check-map { height: 260px; }
   .lo .rp-body .map { width: calc(100% + 40px); height: 260px; margin: -18px -20px 0; border-radius: 0; }
+  .lo .rp-body div.map { height: 400px; border-width: 0 0 1px; }
+  .lo .map-box > button { right: -8px; }
   .lo .shot-screen { height: 356px; }
   .lo .bill-row, .lo .bill-end { padding-inline: 18px; gap: 12px; }
   .lo .policy-content { padding: 24px 20px; border-radius: 18px; }

@@ -13,7 +13,7 @@ const NIGHT_HOURS = 10;
 const BREAK_HOURS = 0.5;
 
 // Map times can be for a car. Trucks average less once hills, limits and slow roads count.
-export const TRUCK_MPH = 50;
+const TRUCK_MPH = 50;
 // Stopping an hour early leaves room for traffic.
 const NIGHT_WINDOW = { from: 6, to: 10 };
 const BREAK_WINDOW = { from: 3, to: 7.5 };
@@ -34,6 +34,8 @@ export interface PlannedStop {
 
 export interface TripPlan {
   driveHours: number;
+  /** The average speed the whole plan is made with. */
+  mph: number;
   breakStop: PlannedStop | null;
   nights: PlannedStop[];
   fuelStop: Stop | null;
@@ -89,6 +91,7 @@ export function planTrip(route: { distanceMiles: number; driveHours: number }, e
   const planned = [...nights, ...(firstBreak ? [firstBreak] : [])].find((s) => s.hasFuel);
   return {
     driveHours,
+    mph,
     breakStop: firstBreak,
     nights,
     fuelStop: planned?.place ?? null,
@@ -110,6 +113,9 @@ export const hoursText = (hours: number) => {
   const half = Math.round(hours * 2) / 2;
   return `${half} hour${half === 1 ? "" : "s"}`;
 };
+
+/** All the driving to plan for. A very short trip still says half an hour. */
+export const drivingText = ({ driveHours }: TripPlan) => hoursText(Math.max(0.5, driveHours));
 
 const num = (n: number) => n.toLocaleString("en-US");
 /** "mile 481", or a spot on the empty drive to pickup when that drive is a long one. */

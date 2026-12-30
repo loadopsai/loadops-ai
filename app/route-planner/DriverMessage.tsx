@@ -4,7 +4,7 @@ import { useState } from "react";
 import { LuCheck, LuCopy, LuShare2 } from "react-icons/lu";
 import type { LiveData, Stop } from "./advice";
 import FleetOnly from "./FleetOnly";
-import { lookBy, mileText, type PlannedStop, type TripPlan } from "./tripPlan";
+import { drivingText, lookBy, mileText, type PlannedStop, type TripPlan } from "./tripPlan";
 
 interface TripForDriver { pickup: string; delivery: string; weight: string; equipment: string }
 
@@ -21,7 +21,7 @@ export function driverText(trip: TripForDriver, truckName: string, { route, stop
   const map = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: trip.pickup, destination: trip.delivery, travelmode: "driving" })}`;
   return `${trip.pickup} to ${trip.delivery}
 ${[truckName, trip.equipment, trip.weight && `${Number(trip.weight).toLocaleString("en-US")} lbs`].filter(Boolean).join(", ")}
-${route.distanceMiles.toLocaleString("en-US")} miles, ${route.driveHoursFormatted} by ${route.vehicle}.${route.vehicle === "car" ? " Allow more time for a truck." : ""}
+${route.distanceMiles.toLocaleString("en-US")} loaded miles. Plan for about ${drivingText(plan)} of driving, with empty miles.
 ${suggested && `\nSUGGESTED STOPS (check parking first)\n${suggested}\n`}${list("FUEL AND TRUCK STOPS", stops.fuelStops)}${list("REST AREAS", stops.restStops)}${list("PLACES TO EAT", stops.foodStops)}
 Map (for a car, so it can show other roads): ${map}
 

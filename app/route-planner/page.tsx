@@ -23,7 +23,7 @@ import SaveLoad from "./SaveLoad";
 import WeeklyReport from "./WeeklyReport";
 import DriverMessage, { driverText } from "./DriverMessage";
 import TruckCompare from "./TruckCompare";
-import { clock, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planTrip, roadStep, tripForecast, TRUCK_MPH, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
+import { clock, drivingText, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planTrip, roadStep, tripForecast, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
 import TripMap from "./TripMap";
 import TruckForm from "./TruckForm";
 
@@ -378,7 +378,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
           <>
             <div className="metrics">
               <Metric icon={<LuRuler />} value={`${route.distanceMiles.toLocaleString("en-US")} mi`} label="Loaded miles" />
-              <Metric icon={<LuClock />} value={route.driveHoursFormatted} label={`Drive time by ${route.vehicle}`} />
+              <Metric icon={<LuClock />} value={drivingText(plan)} label="Driving to plan for" />
               <Metric icon={<LuFuel />} value={profit ? usd(profit.fuel) : "–"} label="Fuel cost" />
               <Metric icon={<LuMilestone />} value={usd(toNumber(inputs.tolls))} label="Tolls you entered" />
               <Metric icon={<LuBanknote />} value={profit ? usdPerMile(toNumber(inputs.rate) / profit.totalMiles) : "–"} label="Load pays per mile" />
@@ -396,7 +396,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
                 </>
               )}
             </div>
-            <TripAdvice trip={trip} plan={plan} weather={weather} />
+            <TripAdvice trip={trip} route={route} plan={plan} weather={weather} />
             {profit && <MoneyAdvice trip={trip} miles={route.distanceMiles} profit={profit} mpg={toNumber(truck.mpg)} fuelPrice={toNumber(garage.fuelPrice)} otherPerMile={toNumber(truck.otherPerMile)} fuelStop={plan.fuelStop} />}
           </>
         )}
@@ -449,8 +449,9 @@ function StopPick({ stop }: { stop: PlannedStop }) {
     : <>We found no truck stop or rest area at the right distance. Look for one {lookBy(stop.mile)}, after {hours}</>;
 }
 
-function TripAdvice({ trip, plan, weather }: { trip: { pickup: string; delivery: string; equipment: string }; plan: TripPlan; weather: Weather | null }) {
-  const { leave, nights, breakStop, driveHours } = plan;
+function TripAdvice({ trip, route, plan, weather }: { trip: { pickup: string; delivery: string; equipment: string }; route: RouteInfo; plan: TripPlan; weather: Weather | null }) {
+  const { leave, nights, breakStop, mph } = plan;
+  const slowerThanMap = route.distanceMiles / route.driveHours > mph + 1;
   const forecast = forecastLines(trip, weather, leave.arriveDay);
   const day = ["the same day", "the next day"][leave.arriveDay] ?? `${leave.arriveDay} days later`;
   return (
@@ -458,6 +459,10 @@ function TripAdvice({ trip, plan, weather }: { trip: { pickup: string; delivery:
       <Info icon={<LuClock />} title="When to leave">
         Start around {clock(leave.startHour)}. {leave.nightHour != null && `You would stop for the ${nights.length > 1 ? "first " : ""}night about ${clock(leave.nightHour)}${leave.nightHour <= 18 ? ", before truck parking gets busy" : ""}. `}
         You would deliver about {clock(leave.arriveHour)} {day}. Add time for loading, fuel and traffic, and check this against your appointments.
+      </Info>
+      <Info icon={<LuTruck />} title="How we count your driving time">
+        Plan for about {drivingText(plan)} of driving, with your empty miles. That is about {Math.round(mph)} mph on average.
+        {slowerThanMap && ` With no delays, the loaded miles alone could take ${route.driveHoursFormatted}. We plan slower on purpose, because hills, slow roads and traffic add time.`}
       </Info>
       {nights.length > 0 && (
         <Info icon={<LuBedDouble />} title={nights.length > 1 ? "Where to stop each night" : "Where to stop overnight"} tone="amber">
@@ -469,7 +474,7 @@ function TripAdvice({ trip, plan, weather }: { trip: { pickup: string; delivery:
         {breakStop
           ? <>You need a 30-minute break before 8 hours of driving are up. A good place: <StopPick stop={breakStop} />.</>
           : `${nights.length ? "Your first day" : "This trip"} is under 8 hours of driving, so the 30-minute break rule does not apply${nights.length ? " that day" : ""}. Rest when you are tired.`}
-        {" "}This is for one rested driver, at about {TRUCK_MPH} mph on average: {hoursText(driveHours)} of driving in all, with your empty miles.
+        {" "}This is for one rested driver.
         {trip.equipment === "Sprinter/Cargo Van" && " These limits may not apply to a small van, but they are a safe guide."}
       </Info>
       {forecast.text && <Info icon={<LuCloudSun />} title="Weather if you leave tomorrow" tone={forecast.warning ? "red" : ""}>{forecast.text} {forecast.warning}</Info>}
