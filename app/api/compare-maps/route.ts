@@ -12,7 +12,7 @@ export const maxDuration = 60;
 const MILE = 1609.34;
 const TIMEOUT_MS = 15_000;
 /** For everyone together, so the planner keeps its own Google calls. A full test makes 5 route and up to 20 place calls. */
-const TESTS_PER_DAY = 4;
+const TESTS_PER_DAY = { google: 4, geoapify: 8 };
 const MAX_MILES_OFF_ROUTE = 1;
 const LONG_TRIP_MILES = 300;
 const TRUCK_BRANDS = /\b(love'?s|pilot|flying j|ta|travelcenters?|petro|ambest|road ranger|sapp bros|(truck|travel) ?(stop|plaza|cent(er|re)))\b/i;
@@ -56,7 +56,7 @@ async function askGoogle(from: string, to: string, key: string): Promise<GoogleS
     ))));
     const unique = new Map(pages.flatMap((page) => page.places ?? []).map((place) => [place.id, place]));
     return [...unique.values()]
-      .map((place) => ({ name: place.displayName?.text ?? "", lat: place.location?.latitude, lon: place.location?.longitude, truck: true }))
+      .map((place) => ({ name: place.displayName?.text ?? "", lat: place.location?.latitude, lon: place.location?.longitude, truck: TRUCK_BRANDS.test(place.displayName?.text ?? "") }))
       .filter((place) => place.lat != null && locateOnRoute([place.lat, place.lon], points, miles).milesOff <= MAX_MILES_OFF_ROUTE);
   };
   const optional = (query: object) => search(query).catch((err) => {
@@ -105,7 +105,8 @@ async function askGeoapify(from: string, to: string, key: string): Promise<Geoap
   const waypoints = (await Promise.all([findCity(from), findCity(to)])).join("|");
 
   const findRoute = async (mode: string) => {
-    const data = await call("/v1/routing", { waypoints, mode, traffic: "approximated" });
+    // "approximated" traffic more than doubles the time on highways and steers the route away from them.
+    const data = await call("/v1/routing", { waypoints, mode, traffic: "free_flow" });
     const route = data.features?.[0];
     if (!route) throw new Error("no route");
     side.credits += 1 + (route.properties.distance > 500_000 ? Math.floor(route.properties.distance / 500_000) : 0);
@@ -138,13 +139,21 @@ async function askGeoapify(from: string, to: string, key: string): Promise<Geoap
       return [{ name, lat: p.lat, lon: p.lon, truck: allowsTrucks || TRUCK_BRANDS.test(`${name} ${raw.brand ?? ""}`) }];
     });
   };
-  // Geoapify lists no group for rest areas, so they are looked for by name.
-  const [fuel, rest] = await Promise.all([
-    optional("Fuel", search({ categories: ["service.vehicle.fuel"] }, 100)),
-    optional("Rest areas", search({ categories: ["parking", "highway", "amenity", "service", "leisure.picnic"], name: "rest area" }, 500)),
-  ]);
+  // Geoapify lists no group for rest areas, so they are looked for by name in the groups that could hold them.
+  const findRest = async () => {
+    const tries = await Promise.allSettled([
+      ...["parking", "highway", "amenity"].map((group) => search({ categories: [group], name: "rest area" }, 500)),
+      search({ categories: ["amenity.toilet", "leisure.picnic.picnic_site"] }, 250),
+    ]);
+    const failed = tries.filter((x) => x.status === "rejected");
+    if (failed.length === tries.length) throw failed[0].reason;
+    if (failed.length) await optional(`Rest areas, ${failed.length} of ${tries.length} searches`, Promise.reject(failed[0].reason));
+    const found = tries.flatMap((x) => (x.status === "fulfilled" ? x.value : [])).filter((place) => REST_AREA.test(place.name));
+    return [...new Map(found.map((place) => [`${place.lat.toFixed(2)} ${place.lon.toFixed(2)}`, place])).values()];
+  };
+  const [fuel, rest] = await Promise.all([optional("Fuel", search({ categories: ["service.vehicle.fuel"] }, 100)), optional("Rest areas", findRest())]);
   side.fuel = fuel;
-  side.rest = rest && rest.filter((place) => REST_AREA.test(place.name));
+  side.rest = rest;
   return side;
 }
 
@@ -165,12 +174,13 @@ export async function POST(req: NextRequest) {
   const chosen = Number.isInteger(trip) ? TRIPS[trip] : undefined;
   if (!chosen || (source !== "google" && source !== "geoapify")) return only("Choose a trip.", 400);
 
-  const { data: allowed, error } = await adminClient().rpc("take_google_calls", { p_kind: `compare ${source}`, p_count: 1, p_max: TRIPS.length * TESTS_PER_DAY });
+  const tests = TESTS_PER_DAY[source as keyof typeof TESTS_PER_DAY];
+  const { data: allowed, error } = await adminClient().rpc("take_google_calls", { p_kind: `compare ${source}`, p_count: 1, p_max: TRIPS.length * tests });
   if (error) {
     console.error("Compare could not be counted:", error.message);
     return only("The test could not be counted, so nothing was looked up.", 503);
   }
-  if (!allowed) return only(`Today's ${TESTS_PER_DAY} tests are used. Please try again tomorrow.`, 429);
+  if (!allowed) return only(`Today's ${tests} ${source === "google" ? "Google" : "Geoapify"} tests are used. Please try again tomorrow.`, 429);
 
   try {
     return NextResponse.json(source === "google"

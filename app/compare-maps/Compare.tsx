@@ -17,7 +17,22 @@ const better = <T extends object>(now: Answer<T>, before?: Answer<T>) => ("error
 const SAME_PLACE_MILES = 0.5;
 const milesApart = (a: Place, b: Place) =>
   Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180)) * 69;
-const has = (list: Place[], place: Place) => list.some((other) => milesApart(place, other) <= SAME_PLACE_MILES);
+/** How many of Google's places the other map also has. Each place can be matched only once, closest first. */
+function shared(google: Place[], other: Place[]): number {
+  const pairs = google.flatMap((a, i) => other.map((b, j) => ({ i, j, apart: milesApart(a, b) }))).filter((x) => x.apart <= SAME_PLACE_MILES);
+  const usedA = new Set<number>(), usedB = new Set<number>();
+  for (const { i, j } of pairs.sort((x, y) => x.apart - y.apart)) {
+    if (usedA.has(i) || usedB.has(j)) continue;
+    usedA.add(i);
+    usedB.add(j);
+  }
+  return usedA.size;
+}
+
+function StopsCell({ google, other }: { google?: Place[] | null; other?: Place[] | null }) {
+  if (!google && !other) return <>–</>;
+  return <>Google: {google ? google.length : "failed"}<br />Geoapify: {other ? other.length : "failed"}{google && other && <><br />Same places: {shared(google, other)}</>}</>;
+}
 
 const hours = (h: number) => {
   const minutes = Math.round(h * 60);
@@ -88,13 +103,13 @@ export default function Compare() {
       </div></div>
       {!user ? <Link href="/login" className="btn">Log In</Link> : (
         <>
-          {!complete && <button type="button" className="btn" disabled={state === "busy"} onClick={start}>{state === "busy" ? "Testing… about 1 minute" : state === "done" ? "Try the missing parts again" : "Start the test"}</button>}
-          {state === "done" && <p className="map-test-done"><b>Test finished.</b> Take a screenshot before you refresh or close this page.</p>}
+          {!complete && <button type="button" className="btn" disabled={state === "busy"} onClick={start}>{state === "busy" ? "Testing… please wait about 2 minutes" : state === "done" ? "Try the missing parts again" : "Start the test"}</button>}
+          {state === "done" && <p className="map-test-done"><b>Test finished.</b> Google gives at most 40 fuel stops for a trip, so its list can be shorter. Take a screenshot before you refresh or close this page.</p>}
         </>
       )}
       <div className="panel map-test">
         <table>
-          <thead><tr><th>Trip</th><th>Google</th><th>Geoapify, car</th><th>Geoapify, truck</th><th>Truck stops</th><th>Rest areas</th></tr></thead>
+          <thead><tr><th>Trip</th><th>Google</th><th>Geoapify, car</th><th>Geoapify, truck</th><th>Truck stops</th><th>All fuel stops</th><th>Rest areas</th></tr></thead>
           <tbody>
             {rows.map((row, i) => {
               const google = ok(row.google), other = ok(row.geoapify);
@@ -104,8 +119,9 @@ export default function Compare() {
                   <td><DriveCell drive={google?.drive} /></td>
                   <td><DriveCell drive={other?.car} google={google?.drive} /></td>
                   <td><DriveCell drive={other?.truck} google={google?.drive} /></td>
-                  <td>{google?.fuel && other?.fuel ? <>Google shows {google.fuel.length}<br />Geoapify has {google.fuel.filter((x) => has(other.fuel!, x)).length} of them<br />{google.fuel.filter((x) => has(other.fuel!.filter((y) => y.truck), x)).length} marked for trucks<br />Geoapify total: {other.fuel.filter((x) => x.truck).length}</> : "–"}</td>
-                  <td>{google?.rest && other?.rest ? <>Google shows {google.rest.length}<br />Geoapify has {google.rest.filter((x) => has(other.rest!, x)).length} of them<br />Geoapify total: {other.rest.length}</> : "–"}</td>
+                  <td><StopsCell google={google?.fuel?.filter((x) => x.truck)} other={other?.fuel?.filter((x) => x.truck)} /></td>
+                  <td><StopsCell google={google?.fuel} other={other?.fuel} /></td>
+                  <td><StopsCell google={google?.rest} other={other?.rest} /></td>
                 </tr>
               );
             })}

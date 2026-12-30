@@ -11,7 +11,7 @@ export const TRIPS = [
 ];
 
 export interface Drive { miles: number; hours: number }
-/** `truck` is true when the map itself shows that trucks can fuel there. */
+/** `truck` is true for known truck stop names, or when the map says trucks can fuel there. */
 export interface Place { name: string; lat: number; lon: number; truck: boolean }
 
 /** null means that part could not be checked. */
