@@ -14,8 +14,8 @@ const FIELDS = "places.id,places.displayName,places.location,places.shortFormatt
 const TIMEOUT_MS = 15_000;
 const MAX_POLYLINE_CHARS = 300_000;
 // Google returns at most 20 places per search, so a long trip is searched in two
-// halves. Each search is billed: fuel and rest stops take 2, or 4 on a long trip, and
-// places to eat take 1 or 2. The page asks for each group only when it is needed.
+// halves. Each search is billed: fuel and rest stops take 2, or 4 on a long trip. Places
+// to eat are searched once for the whole trip, because they matter less. The page asks for each group only when it is needed.
 const LONG_TRIP_MILES = 300;
 const MAX_MILES_OFF_ROUTE = 5;
 
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
   const refused = await claimTripPart(user, tripId, kind);
   if (refused) return refused;
 
-  const parts = splitRoute(points, miles, distanceMiles > LONG_TRIP_MILES ? 2 : 1).map(encodePolyline);
+  const parts = splitRoute(points, miles, kind === "stops" && distanceMiles > LONG_TRIP_MILES ? 2 : 1).map(encodePolyline);
   const searches = kind === "food" ? [SEARCHES.foodStops] : [SEARCHES.fuelStops, SEARCHES.restStops];
   if (!(await takeGoogleCalls("places", searches.length * parts.length))) {
     return NextResponse.json({ error: "Today's limit for finding stops is reached. Please try again tomorrow." }, { status: 429 });

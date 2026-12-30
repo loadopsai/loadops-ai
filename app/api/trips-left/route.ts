@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
-import { trialTripsLeft } from "@/app/lib/server/tripLimits";
+import { tripsLeft } from "@/app/lib/server/tripLimits";
 
-/** How many free trips the trial has left. null for paid plans. */
+/** How many trips the person can still plan. null when it cannot be read. */
 export async function GET(req: Request) {
   const user = await requirePlannerAccess(req);
   if (user instanceof NextResponse) return user;
-  return NextResponse.json({ tripsLeft: user.access.plan === "trial" ? await trialTripsLeft(user) : null });
+  const now = await tripsLeft(user);
+  if ("error" in now) console.error("Could not read the trips left:", now.error!.message);
+  return NextResponse.json({ tripsLeft: "error" in now ? null : now.left });
 }

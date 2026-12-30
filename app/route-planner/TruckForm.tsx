@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LuLock, LuPlus, LuTruck } from "react-icons/lu";
+import { SOLO_TRUCK_CHANGE_DAYS, SOLO_TRUCK_CHANGES } from "@/app/lib/plans";
 import { makeTruck, MAX_TRUCKS, type Garage, type Truck } from "@/app/lib/trucks";
 import FleetOnly from "./FleetOnly";
 
@@ -53,7 +54,7 @@ export default function TruckForm({ garage, truck, hasFleet, saveNote, onPick, o
           Pick a truck for each load, and see which one earns the most.{hidden > 0 && ` Your ${hidden === 1 ? "other truck is" : `other ${hidden} trucks are`} still saved.`}
         </FleetOnly></div>
       )}
-      <label className="field full">Truck name<input required maxLength={24} value={truck.name} onChange={(e) => change({ name: e.target.value })} /></label>
+      <label className="field full">Truck name<input required maxLength={24} value={truck.name} onChange={(e) => change({ name: e.target.value })} />{!hasFleet && <small>Solo is for one truck. You can change its name or type {SOLO_TRUCK_CHANGES} times in {SOLO_TRUCK_CHANGE_DAYS} days.</small>}</label>
       <label className="field">Miles / gallon<input required {...NUMBER} value={truck.mpg} onChange={(e) => change({ mpg: e.target.value })} /></label>
       <label className="field">Fuel price ($)<input required {...NUMBER} value={garage.fuelPrice} onChange={(e) => onChange({ ...garage, fuelPrice: e.target.value })} /></label>
       <label className="field full">Other costs per mile ($)<input required {...NUMBER} value={truck.otherPerMile} onChange={(e) => change({ otherPerMile: e.target.value })} /><small>Insurance, truck payment, repairs and your pay.</small></label>

@@ -11,19 +11,29 @@ export const TRIAL_OFFER = `Plan ${TRIAL_TRIPS} trips free in your first ${TRIAL
  */
 export const GOOGLE_CALLS_PER_DAY = { routes: 150, places: 150 };
 
-// One trip can use 6 place searches, so free trips can take at most 120 of the 150.
+// One trip can use 5 place searches, so free trips can take at most 100 of the 150.
 // The rest are kept for people who pay.
 export const ALL_TRIALS_TRIPS_PER_DAY = 20;
-/** Far more than normal use. It stops one account from running up our costs. */
+/** Stops one account from using most of the site's daily Google calls. */
 export const PAID_TRIPS_PER_DAY = 50;
+export const PAID_TRIPS_DAYS = 30;
+
+/** How often a Solo customer can change the name or type of their one truck. */
+export const SOLO_TRUCK_CHANGES = 2;
+export const SOLO_TRUCK_CHANGE_DAYS = 30;
 
 export type Billing = "monthly" | "yearly";
 
+// tripsPerMonth keeps every plan above its costs, even if each trip is a long one. Such a
+// trip costs about $0.17: 1 route at $0.01, 5 place searches at $0.032 and the AI advice.
+// After Gumroad and card fees a month earns about $12.27 (Solo) and $33.17 (Fleet), or
+// $8.64 and $22.58 when paid yearly. 50 trips cost $8.50 and 130 trips $22.10.
 export const PLANS = [
   {
     id: "solo",
     name: "Solo",
     trucks: "Best for one truck.",
+    tripsPerMonth: 50,
     monthly: { price: 15, url: "https://loadops.gumroad.com/l/xobcwo" },
     yearly: { price: 120, url: "https://loadops.gumroad.com/l/xnfpl" },
   },
@@ -31,6 +41,7 @@ export const PLANS = [
     id: "fleet",
     name: "Fleet and dispatcher",
     trucks: "Best for 2 to 5 trucks and dispatchers.",
+    tripsPerMonth: 130,
     monthly: { price: 39, url: "https://loadops.gumroad.com/l/hladv" },
     yearly: { price: 312, url: "https://loadops.gumroad.com/l/espzjn" },
   },
