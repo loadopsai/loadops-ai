@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
+import { takeCalls } from "@/app/lib/server/googleCalls";
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -112,6 +113,7 @@ export async function POST(req: Request) {
     }
 
     const openai = getClient();
+    if (!(await takeCalls("ai", 1))) throw new HttpError(429, "Today's AI limit is reached. Please try again tomorrow.");
     const raw = await requestCompletion(openai, prompt);
     const clean = stripCodeFences(raw);
 
