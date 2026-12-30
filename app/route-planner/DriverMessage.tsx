@@ -21,11 +21,11 @@ export function driverText(trip: TripForDriver, truckName: string, { route, stop
   const map = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: trip.pickup, destination: trip.delivery, travelmode: "driving" })}`;
   return `${trip.pickup} to ${trip.delivery}
 ${[truckName, trip.equipment, trip.weight && `${Number(trip.weight).toLocaleString("en-US")} lbs`].filter(Boolean).join(", ")}
-${route.distanceMiles.toLocaleString("en-US")} miles, ${route.driveHoursFormatted} by car. Allow more time for a truck.
+${route.distanceMiles.toLocaleString("en-US")} miles, ${route.driveHoursFormatted} by ${route.vehicle}.${route.vehicle === "car" ? " Allow more time for a truck." : ""}
 ${suggested && `\nSUGGESTED STOPS (check parking first)\n${suggested}\n`}${list("FUEL AND TRUCK STOPS", stops.fuelStops)}${list("REST AREAS", stops.restStops)}${list("PLACES TO EAT", stops.foodStops)}
-Map: ${map}
+Map (for a car, so it can show other roads): ${map}
 
-Drive with your truck GPS. This route does not check height, weight or road limits.`;
+Drive with your truck GPS, and check height, weight and road limits.`;
 }
 
 export default function DriverMessage({ text, hasFleet, loading }: { text: string; hasFleet: boolean; loading: boolean }) {

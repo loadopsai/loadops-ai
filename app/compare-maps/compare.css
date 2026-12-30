@@ -1,4 +1,0 @@
-.lo .map-test { margin: 20px 0; overflow-x: auto; }
-.lo .map-test table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 0.86rem; line-height: 1.5; }
-.lo .map-test :is(th, td) { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-.lo .map-test-done { margin-top: 14px; }

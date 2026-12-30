@@ -9,7 +9,7 @@ export default function CookiePolicy() {
     <Policy
       title={<>Cookie <em>Policy</em></>}
       intro="What is saved in your browser when you use our site, and how to turn it off."
-      summary="We save your login in your browser. Meta, the company behind Facebook, uses cookies on our site to measure visits and sign-ups. Google may use cookies in the maps."
+      summary="We save your login in your browser. Meta, the company behind Facebook, uses cookies on our site to measure visits and sign-ups. Google may use cookies in the map on our home page."
       sections={[
         { id: "what", title: "What cookies are", body: <p>Cookies are small files that a website saves in your browser. Browser storage does the same job without a cookie. This page covers both.</p> },
         { id: "ours", title: "What we save", body: (
@@ -18,7 +18,7 @@ export default function CookiePolicy() {
         { id: "others", title: "What other companies save", body: (
           <Items>{[
             <><b>Meta.</b> The Meta Pixel runs on every page. It tells Meta which pages are opened and when an account is created. Meta can use cookies to connect this to your Facebook or Instagram account, and to choose and measure ads.</>,
-            <><b>Google.</b> Our maps come from Google, which may use its own cookies when a map loads.</>,
+            <><b>Google.</b> The map on our home page comes from Google, which may use its own cookies when it loads.</>,
             <><b>Gumroad.</b> If you buy a plan you go to Gumroad&apos;s website, which has its own cookies.</>,
           ]}</Items>
         ) },

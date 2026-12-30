@@ -3,7 +3,7 @@ import { TRIAL_DAYS, TRIAL_TRIPS } from "./plans";
 export const FAQ = {
   sources: {
     q: "Where do the numbers come from?",
-    a: "Miles, drive time, fuel stops, rest areas and places to eat come from Google. Weather comes from Open-Meteo and traffic from TomTom. Fuel cost and profit are worked out from the truck costs you enter, so they are estimates.",
+    a: "Miles, drive time, fuel stops, rest areas and places to eat come from TomTom, and so does traffic. Weather comes from Open-Meteo. Fuel cost and profit are worked out from the truck costs you enter, so they are estimates.",
   },
   loadBoard: {
     q: "Is this a load board?",
@@ -11,7 +11,7 @@ export const FAQ = {
   },
   gps: {
     q: "Does it replace my truck GPS?",
-    a: "No. Use it to choose and plan the load, then drive with your truck GPS. Routes do not check truck height, weight or road limits.",
+    a: "No. Use it to choose and plan the load, then drive with your truck GPS. Routes are for a common truck size, not your exact truck, and road limits can be missing.",
   },
   trialEnd: {
     q: "How does the free trial work?",

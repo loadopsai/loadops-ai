@@ -12,14 +12,14 @@ const BREAK_AFTER_HOURS = 8;
 const NIGHT_HOURS = 10;
 const BREAK_HOURS = 0.5;
 
-// Google gives car times. Trucks average less once hills, limits and slow roads count.
+// Map times can be for a car. Trucks average less once hills, limits and slow roads count.
 export const TRUCK_MPH = 50;
 // Stopping an hour early leaves room for traffic.
 const NIGHT_WINDOW = { from: 6, to: 10 };
 const BREAK_WINDOW = { from: 3, to: 7.5 };
 const THIN_PROFIT = 0.15;
 
-const TRUCK_STOP = /truck\s?stop|travel\s?(stop|center|centre|plaza)|truck\s?plaza|\bpilot\b|flying j|\blove'?s\b|\bpetro\b|\bone\s?9\b|\bTA\b/i;
+export const TRUCK_STOP = /truck\s?stop|travel\s?(stop|center|centre|plaza)|truck\s?plaza|\bpilot\b|flying j|\blove'?s\b|\bpetro\b|\bone\s?9\b|\bTA\b/i;
 const NO_BIG_TRUCKS = /buc-?ee/i;
 
 export interface PlannedStop {

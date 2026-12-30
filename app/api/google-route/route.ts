@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { askForCity, askForSmaller, isTooBig, onlyState } from "@/app/lib/places";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
-import { takeGoogleCalls } from "@/app/lib/server/googleCalls";
+import { takeMapCalls } from "@/app/lib/server/googleCalls";
+import { MAP_SERVICE, vehicleFor } from "@/app/lib/mapService";
+import { findPlace, findRoute, makeMapPass, TomTomError } from "@/app/lib/server/tomtom";
 import { checkSoloTruck } from "@/app/lib/server/soloTruck";
 import { giveTripBack, startTrip, type StartedTrip } from "@/app/lib/server/tripLimits";
+
+// Plans the route, with the service chosen in app/lib/mapService.ts. The address of this
+// file is from when Google was the only one.
+
+export const maxDuration = 60;
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -45,6 +52,12 @@ interface RouteResult {
     lon?: number;
   };
   polyline:           string;
+  /** What the route and the drive time are for. */
+  vehicle:            "truck" | "car";
+  /** The pickup and delivery as the map service read them. */
+  places?:            string[];
+  /** Lets the browser load our TomTom map. */
+  mapPass?:           string;
   summary:            RouteSummary;
   economics:          RouteEconomics;
   compliance:         RouteCompliance;
@@ -224,7 +237,7 @@ async function fetchRoutes(
   apiKey: string,
   attempt: number = 1
 ): Promise<{ ok: boolean; status: number; data: GoogleRoutesApiResponse }> {
-  if (!(await takeGoogleCalls("routes", 1))) throw new HttpError(429, "Today's route limit is reached. Please try again tomorrow. This did not use up a trip.");
+  if (!(await takeMapCalls("routes", 1))) throw new HttpError(429, "Today's route limit is reached. Please try again tomorrow. This did not use up a trip.");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
@@ -270,6 +283,81 @@ const isPlace = (value: unknown): value is string => typeof value === "string" &
 function parseDuration(duration: string): number {
   // Google returns e.g. "12345s"
   return parseInt(duration.replace("s", ""), 10) || 0;
+}
+
+interface FoundRoute {
+  meters: number;
+  seconds: number;
+  polyline: string;
+  start?: GoogleLatLng;
+  end?: GoogleLatLng;
+  vehicle: "truck" | "car";
+  places?: string[];
+  mapPass?: string;
+  alternatives?: AlternativeRoute[];
+}
+type Wanted = Pick<RequestBody, "origin" | "destination" | "truck"> & { waypoints: string[]; avoidTolls: boolean; avoidHighways: boolean };
+
+const NOT_FOUND = "We could not find that pickup or delivery. Check the city and state.";
+const NO_ROUTE = "No route found between these locations. Check addresses and try again.";
+const DAY_LIMIT = "Today's route limit is reached. Please try again tomorrow. This did not use up a trip.";
+
+async function askGoogleForRoute({ origin, destination, waypoints, avoidTolls, avoidHighways }: Wanted, apiKey: string): Promise<FoundRoute> {
+  // Alternatives are only for direct routes.
+  const { ok, status, data } = await fetchRoutes(buildRoutePayload(origin, destination, waypoints, avoidTolls, avoidHighways, waypoints.length === 0), apiKey);
+  if (!ok) {
+    // Google's own words can hold details about our account, so they stay in the log.
+    console.error(`Google Routes ${status}:`, data?.error?.message ?? data);
+    if (status === 400) throw new HttpError(400, NOT_FOUND);
+    if (status === 403 || status === 401) throw new HttpError(502, "Trip planning is not available right now. Please try again later.");
+    if (status === 429) throw new HttpError(429, "We have reached our route limit for now. Please try again later.");
+    throw new HttpError(502, "The route could not be found right now. Please try again.");
+  }
+
+  const found = data.geocodingResults;
+  for (const [place, types] of [[origin, found?.origin?.type], [destination, found?.destination?.type]] as const) {
+    if (isTooBig(types)) throw new HttpError(400, askForSmaller(place));
+  }
+
+  const [primary, ...others] = data.routes ?? [];
+  if (!primary) throw new HttpError(404, NO_ROUTE);
+  return {
+    meters: primary.distanceMeters ?? 0,
+    seconds: parseDuration(primary.duration ?? "0s"),
+    polyline: primary.polyline?.encodedPolyline ?? "",
+    start: primary.legs?.[0]?.startLocation?.latLng,
+    end: primary.legs?.[0]?.endLocation?.latLng,
+    vehicle: "car",
+    alternatives: others.map(r => ({
+      distanceMiles: Math.round((r.distanceMeters ?? 0) / 1609.34),
+      driveHours:    Math.round((parseDuration(r.duration ?? "0s") / 3600) * 10) / 10,
+      polyline:      r.polyline?.encodedPolyline ?? "",
+    })),
+  };
+}
+
+async function askTomTomForRoute({ origin, destination, truck, waypoints, avoidTolls, avoidHighways }: Wanted, apiKey: string): Promise<FoundRoute> {
+  if (!(await takeMapCalls("tomtom routes", 1))) throw new HttpError(429, DAY_LIMIT);
+  try {
+    const typed = [origin, ...waypoints, destination];
+    const found = await Promise.all(typed.map((place) => findPlace(place, apiKey)));
+    const places = found.map((place, i) => {
+      if (!place) throw new HttpError(400, `We could not find "${typed[i].trim()}". Check the city and state.`);
+      if (place.tooBig) throw new HttpError(400, askForSmaller(typed[i]));
+      return place;
+    });
+    const avoid = [avoidTolls && "tollRoads", avoidHighways && "motorways"].filter((x) => x !== false);
+    const route = await findRoute(places.map((place) => place.at), truck?.type, avoid, apiKey);
+    if (!route) throw new HttpError(404, NO_ROUTE);
+    const [start, end] = [places[0], places[places.length - 1]].map(({ at: [latitude, longitude] }) => ({ latitude, longitude }));
+    return { ...route, start, end, vehicle: vehicleFor(truck?.type) === "car" ? "car" : "truck", places: places.map((place) => place.name), mapPass: makeMapPass(apiKey) };
+  } catch (err) {
+    if (!(err instanceof TomTomError)) throw err;
+    console.error("Route:", err.message);
+    if (err.status === 400) throw new HttpError(404, NO_ROUTE);
+    if (err.status === 429) throw new HttpError(429, "Many trips are being planned right now. Please wait a minute and try again. This did not use up a trip.");
+    throw new HttpError(502, "The route could not be found right now. Please try again.");
+  }
 }
 
 // ── Handler ───────────────────────────────────────────────────────────────────
@@ -323,9 +411,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "dieselPricePerGallon must be a positive number." }, { status: 400 });
     }
 
-    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    const keyName = MAP_SERVICE === "tomtom" ? "TOMTOM_API_KEY" : "GOOGLE_MAPS_API_KEY";
+    const apiKey = process.env[keyName]?.trim();
     if (!apiKey) {
-      console.error("GOOGLE_MAPS_API_KEY is not set.");
+      console.error(`${keyName} is not set.`);
       return NextResponse.json(
         // The site and version show in a screenshot which deployment is missing its key.
         { error: `Trip planning is not available right now. Please try again later. (Maps key, ${process.env.DEPLOYMENT})` },
@@ -341,71 +430,11 @@ export async function POST(req: NextRequest) {
     if (started instanceof NextResponse) return started;
     trip = started;
 
-    // ── Fetch from Google ─────────────────────────────────────────────────────
-    const payload = buildRoutePayload(
-      origin, destination, waypoints, avoidTolls, avoidHighways,
-      waypoints.length === 0 // only compute alternatives for direct routes
-    );
-
-    const { ok, status, data } = await fetchRoutes(payload, apiKey);
-
-    if (!ok) {
-      // Google's own words can hold details about our account, so they stay in the log.
-      console.error(`Google Routes ${status}:`, data?.error?.message ?? data);
-
-      // Surface actionable messages for the most common errors
-      if (status === 400) {
-        return NextResponse.json(
-          { error: "We could not find that pickup or delivery. Check the city and state." },
-          { status: 400 }
-        );
-      }
-      if (status === 403 || status === 401) {
-        return NextResponse.json(
-          { error: "Trip planning is not available right now. Please try again later." },
-          { status: 502 }
-        );
-      }
-      if (status === 429) {
-        return NextResponse.json(
-          { error: "We have reached our route limit for now. Please try again later." },
-          { status: 429 }
-        );
-      }
-
-      return NextResponse.json({ error: "The route could not be found right now. Please try again." }, { status: 502 });
-    }
-
-    const found = data.geocodingResults;
-    for (const [place, types] of [[origin, found?.origin?.type], [destination, found?.destination?.type]] as const) {
-      if (isTooBig(types)) return NextResponse.json({ error: askForSmaller(place) }, { status: 400 });
-    }
-
-    const routes = data.routes ?? [];
-    if (!routes.length) {
-      return NextResponse.json(
-        { error: "No route found between these locations. Check addresses and try again." },
-        { status: 404 }
-      );
-    }
-
-    // ── Primary route ─────────────────────────────────────────────────────────
-    const primary    = routes[0];
-    const distMeters = primary.distanceMeters ?? 0;
-    const distMiles  = Math.round(distMeters / 1609.34);
-    const driveSecs  = parseDuration(primary.duration ?? "0s");
-    const driveHours = Math.round((driveSecs / 3600) * 10) / 10;
-
-    // ── Alternatives ──────────────────────────────────────────────────────────
-    const alternatives: AlternativeRoute[] = routes.slice(1).map(r => ({
-      distanceMiles: Math.round((r.distanceMeters ?? 0) / 1609.34),
-      driveHours:    Math.round((parseDuration(r.duration ?? "0s") / 3600) * 10) / 10,
-      polyline:      r.polyline?.encodedPolyline ?? "",
-    }));
-
-    const firstLeg = primary.legs?.[0];
-    const originLocation = firstLeg?.startLocation?.latLng;
-    const destinationLocation = firstLeg?.endLocation?.latLng;
+    // ── Find the route ────────────────────────────────────────────────────────
+    const findIt = MAP_SERVICE === "tomtom" ? askTomTomForRoute : askGoogleForRoute;
+    const found = await findIt({ origin, destination, truck: body.truck, waypoints, avoidTolls, avoidHighways }, apiKey);
+    const distMiles  = Math.round(found.meters / 1609.34);
+    const driveHours = Math.round((found.seconds / 3600) * 10) / 10;
 
     // ── Compose result ────────────────────────────────────────────────────────
     const result: RouteResult = {
@@ -414,15 +443,18 @@ export async function POST(req: NextRequest) {
       driveHoursFormatted: formatDriveTime(driveHours),
 
       origin: {
-        lat: originLocation?.latitude,
-        lon: originLocation?.longitude,
+        lat: found.start?.latitude,
+        lon: found.start?.longitude,
       },
       destination: {
-        lat: destinationLocation?.latitude,
-        lon: destinationLocation?.longitude,
+        lat: found.end?.latitude,
+        lon: found.end?.longitude,
       },
 
-      polyline: primary.polyline?.encodedPolyline ?? "",
+      polyline: found.polyline,
+      vehicle: found.vehicle,
+      places: found.places,
+      mapPass: found.mapPass,
 
       summary: {
         origin,
@@ -435,7 +467,7 @@ export async function POST(req: NextRequest) {
 
       economics: calcEconomics(distMiles, ratePerMile, avoidTolls, truckMpg, dieselPricePerGallon),
       compliance: calcCompliance(distMiles, driveHours),
-      alternatives: alternatives.length ? alternatives : undefined,
+      alternatives: found.alternatives?.length ? found.alternatives : undefined,
     };
 
     routeFound = true;
@@ -445,8 +477,8 @@ export async function POST(req: NextRequest) {
     if (err instanceof HttpError) {
       return NextResponse.json({ error: err.message }, { status: err.status });
     }
-    if (err instanceof Error && err.name === "AbortError") {
-      console.error("[/api/route] Google Routes request timed out");
+    if (err instanceof Error && ["AbortError", "TimeoutError"].includes(err.name)) {
+      console.error("[/api/route] The map service took too long");
       return NextResponse.json(
         { error: "Route lookup timed out. Please try again." },
         { status: 504 }

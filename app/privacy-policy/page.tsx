@@ -36,10 +36,10 @@ export default function PrivacyPolicy() {
         { id: "share", title: "Who receives it", body: (
           <>
             <Items>{[
-              <><b>Google</b> receives your pickup, delivery and route to find the miles, stops and map. The map and our fonts load straight from Google, so Google also receives your IP address. See the <Out href="https://policies.google.com/privacy">Google Privacy Policy</Out>.</>,
+              <><b>Google</b> provides our fonts and the map on our home page. They load straight from Google, so Google receives your IP address. See the <Out href="https://policies.google.com/privacy">Google Privacy Policy</Out>.</>,
               <><b>OpenAI</b> receives the truck type and weight, and the pickup, delivery and weather when they matter for the load. It uses them to write short advice about your truck and load.</>,
               <><b>Open-Meteo</b> receives the pickup and delivery places to find the weather.</>,
-              <><b>TomTom</b> receives the pickup location to check traffic.</>,
+              <><b>TomTom</b> receives your pickup, delivery, truck size and route to find the miles, stops, map and traffic. It does not receive your name or email from us.</>,
               <><b>Supabase</b> stores accounts, saved trucks, saved loads and plans.</>,
               <><b>Vercel</b> hosts the website and keeps its server records.</>,
               <><b>Gumroad</b> takes payments. It tells us the email you paid with and which plan you bought.</>,

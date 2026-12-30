@@ -61,6 +61,16 @@ export function milesAtPoints(points: Point[]): number[] {
   return miles;
 }
 
+/** Keeps the first and last point, and about one for each `every` miles between them. */
+export function thin(points: Point[], miles: number[], every: number): Point[] {
+  let last = -Infinity;
+  return points.filter((_, i) => {
+    if (i !== points.length - 1 && miles[i] - last < every) return false;
+    last = miles[i];
+    return true;
+  });
+}
+
 /** Cuts the route into `count` parts of about the same length. Each part starts where the last one ends. */
 export function splitRoute(points: Point[], miles: number[], count: number): Point[][] {
   const total = miles[miles.length - 1];

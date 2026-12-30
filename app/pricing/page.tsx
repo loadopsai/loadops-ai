@@ -34,7 +34,7 @@ export default function PricingPage() {
           <p className="sec-sub">Every plan has the full planner. Fleet adds more trucks and tools for dispatchers.</p>
           <Points items={[
             { icon: <LuWallet />, title: "Profit for each trip", text: "What is left after fuel, tolls and your own truck costs." },
-            { icon: <LuMap />, title: "Route on Google Maps", text: "Miles, drive time and when you will need a break." },
+            { icon: <LuMap />, title: "Route on a map", text: "Miles, drive time and when you will need a break." },
             { icon: <LuFuel />, title: "Stops along the way", text: "Truck stops, rest areas and places to eat, each with its mile." },
             { icon: <LuCloudSun />, title: "Weather and traffic", text: "Weather at pickup and delivery, and traffic at pickup now." },
           ]} />

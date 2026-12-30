@@ -11,6 +11,12 @@ export const TRIAL_OFFER = `Plan ${TRIAL_TRIPS} trips free in your first ${TRIAL
  */
 export const GOOGLE_CALLS_PER_DAY = { routes: 150, places: 150 };
 
+/**
+ * The same for TomTom. It gives 2,500 free searches a month and no card is on file, so it
+ * stops answering instead of charging. This keeps one busy day from using a month of them.
+ */
+export const TOMTOM_CALLS_PER_DAY = { "tomtom routes": 300, "tomtom searches": 250 };
+
 // One trip can use 5 place searches, so free trips can take at most 100 of the 150.
 // The rest are kept for people who pay.
 export const ALL_TRIALS_TRIPS_PER_DAY = 20;

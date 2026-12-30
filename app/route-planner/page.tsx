@@ -7,6 +7,7 @@ import AuthShell from "@/app/component/site/AuthShell";
 import Plans from "@/app/component/site/Plans";
 import ProfitLines from "@/app/component/site/ProfitLines";
 import { routeMapUrl } from "@/app/lib/mapEmbed";
+import { MAP_SERVICE, vehicleFor } from "@/app/lib/mapService";
 import { askForCity, onlyState } from "@/app/lib/places";
 import { calcProfit, toNumber, usd, usdPerMile, type TripProfit } from "@/app/lib/profit";
 import { PAID_TRIPS_DAYS, PLANS, TRIAL_TRIPS } from "@/app/lib/plans";
@@ -23,6 +24,7 @@ import WeeklyReport from "./WeeklyReport";
 import DriverMessage, { driverText } from "./DriverMessage";
 import TruckCompare from "./TruckCompare";
 import { clock, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planTrip, roadStep, tripForecast, TRUCK_MPH, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
+import TripMap from "./TripMap";
 import TruckForm from "./TruckForm";
 
 const SAVE_AFTER_MS = 700;
@@ -49,10 +51,14 @@ class PlannerError extends Error {
   }
 }
 
+const TOMTOM = MAP_SERVICE === "tomtom";
+
 // Changing only the money, weight or truck keeps the route on screen, so it does not use up another trip.
 const REUSE_FOR_MS = 30 * 60 * 1000;
 const samePlace = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const canReuse = (old: Result, trip: Trip) =>
+// With TomTom, a truck and a van can need different roads.
+const canReuse = (old: Result, trip: Trip, truckType: string) =>
+  (!TOMTOM || vehicleFor(old.trip.equipment) === vehicleFor(truckType)) &&
   samePlace(old.trip.pickup, trip.pickup) && samePlace(old.trip.delivery, trip.delivery) && Date.now() - old.plannedAt < REUSE_FOR_MS;
 
 const VIEWS = [["plan", LuMap, "Plan a trip"], ["loads", LuBookmark, "My loads"], ["week", LuChartColumn, "Weekly report"]] as const;
@@ -155,7 +161,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
     return () => { active = false; };
   }, []);
 
-  // Google charges for each search, so stops are looked up only when they are shown.
+  // Each search is paid for or limited, so stops are looked up only when they are shown.
   const asked = useRef(new Set<string>());
   const showStops = async (kind: StopKind, from: Result) => {
     const key = `${kind} ${from.plannedAt}`;
@@ -193,7 +199,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
         if (state) throw new PlannerError(askForCity(state));
       }
       let next: Result;
-      if (result && canReuse(result, trip)) {
+      if (result && canReuse(result, trip, truck.type)) {
         const sameTruck = result.trip.truckName === truck.name && result.trip.equipment === truck.type;
         if (!hasFleet && !sameTruck) await callPlanner("/api/solo-truck", { truck: { name: truck.name, type: truck.type } }, run.signal);
         next = { ...result, trip: planned };
@@ -323,7 +329,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
 
 const TABS = [[LuLayoutDashboard, "Overview"], [LuMap, "Map"], [LuBanknote, "Profit"], [LuBedDouble, "Stops"], [LuCloudSun, "Weather"], [LuTruck, "Trucks"], [LuSend, "Driver"]] as const;
 const FLEET_TABS = 5;
-const STOPS_TAB = 3, DRIVER_TAB = 6;
+const MAP_TAB = 1, STOPS_TAB = 3, DRIVER_TAB = 6;
 
 interface ResultsProps {
   result: Result;
@@ -349,16 +355,16 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
   const points = pointsFor(trip, weather, plan);
 
   const listsStops = tab === STOPS_TAB || (tab === DRIVER_TAB && hasFleet);
-  const wantsStops = stops.fuelStops === undefined && (listsStops || needsStops(plan));
+  const wantsStops = stops.fuelStops === undefined && (listsStops || (TOMTOM && tab === MAP_TAB) || needsStops(plan));
   const wantsFood = stops.foodStops === undefined && listsStops;
   useEffect(() => {
     if (wantsStops) onShowStops("stops", result);
     if (wantsFood) onShowStops("food", result);
   });
 
-  const load: NewLoad = {
+  const load: Omit<NewLoad, "loaded_miles"> = {
     taken_on: null, pickup: trip.pickup.trim(), delivery: trip.delivery.trim(), truck_id: truck.id, truck_name: truck.name, truck_type: truck.type,
-    rate: toNumber(inputs.rate), loaded_miles: route.distanceMiles, empty_miles: toNumber(inputs.emptyMiles), tolls: toNumber(inputs.tolls),
+    rate: toNumber(inputs.rate), empty_miles: toNumber(inputs.emptyMiles), tolls: toNumber(inputs.tolls),
     mpg: toNumber(truck.mpg), fuel_price: toNumber(garage.fuelPrice), other_per_mile: toNumber(truck.otherPerMile),
   };
 
@@ -372,7 +378,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
           <>
             <div className="metrics">
               <Metric icon={<LuRuler />} value={`${route.distanceMiles.toLocaleString("en-US")} mi`} label="Loaded miles" />
-              <Metric icon={<LuClock />} value={route.driveHoursFormatted} label="Drive time by car" />
+              <Metric icon={<LuClock />} value={route.driveHoursFormatted} label={`Drive time by ${route.vehicle}`} />
               <Metric icon={<LuFuel />} value={profit ? usd(profit.fuel) : "–"} label="Fuel cost" />
               <Metric icon={<LuMilestone />} value={usd(toNumber(inputs.tolls))} label="Tolls you entered" />
               <Metric icon={<LuBanknote />} value={profit ? usdPerMile(toNumber(inputs.rate) / profit.totalMiles) : "–"} label="Load pays per mile" />
@@ -394,7 +400,8 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
             {profit && <MoneyAdvice trip={trip} miles={route.distanceMiles} profit={profit} mpg={toNumber(truck.mpg)} fuelPrice={toNumber(garage.fuelPrice)} otherPerMile={toNumber(truck.otherPerMile)} fuelStop={plan.fuelStop} />}
           </>
         )}
-        {tab === 1 && <iframe className="map" title={`Map from ${trip.pickup} to ${trip.delivery}`} src={routeMapUrl(trip.pickup, trip.delivery)} referrerPolicy="strict-origin-when-cross-origin" />}
+        {tab === MAP_TAB && TOMTOM && <TripMap route={route} stops={stops} pickup={trip.pickup} delivery={trip.delivery} />}
+        {tab === MAP_TAB && !TOMTOM && <iframe className="map" title={`Map from ${trip.pickup} to ${trip.delivery}`} src={routeMapUrl(trip.pickup, trip.delivery)} referrerPolicy="strict-origin-when-cross-origin" />}
         {tab === 2 && (profit ? (
           <>
             <div className="two">
@@ -407,10 +414,10 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
         ) : <p>Enter your miles per gallon to see the profit.</p>)}
         {tab === 3 && (
           <>
-            <p className="stops-note">Stops in the order you reach them. Tap a name to open it in Google Maps, and check that your truck can park there.</p>
+            <p className="stops-note">Stops in the order you reach them. {TOMTOM ? "You can also see them on the Map tab. Some are normal fuel stations, so check that your truck fits and can park before you count on one." : "Tap a name to open it in Google Maps, and check that your truck can park there."}</p>
             <StopsCard icon={<LuFuel />} title="Fuel and truck stops" stops={stops.fuelStops} />
             <StopsCard icon={<LuBedDouble />} title="Rest areas" stops={stops.restStops} />
-            <StopsCard icon={<LuUtensils />} title="Places to eat, rated 4 stars or more" stops={stops.foodStops} />
+            <StopsCard icon={<LuUtensils />} title={TOMTOM ? "Places to eat" : "Places to eat, rated 4 stars or more"} stops={stops.foodStops} />
           </>
         )}
         {tab === 4 && (
@@ -427,7 +434,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
         {tab === 5 && <TruckCompare garage={garage} pickedId={truck.id} hasFleet={hasFleet} onPick={onPickTruck}
           load={{ rate: toNumber(inputs.rate), loadedMiles: route.distanceMiles, emptyMiles: inputs.emptyMiles, tolls: toNumber(inputs.tolls) }} />}
         {tab === 6 && <DriverMessage hasFleet={hasFleet} loading={wantsStops || wantsFood} text={driverText({ ...trip, equipment: truck.type }, truck.name, result.live, plan)} />}
-        <p className="fine">All figures are estimates. This is not a truck GPS, so check height, weight and road limits before you drive.</p>
+        <p className="fine">All figures are estimates. This is not a truck GPS, so check height, weight and road limits before you drive.{TOMTOM && " Route, map and stops © TomTom."}</p>
       </div>
     </>
   );

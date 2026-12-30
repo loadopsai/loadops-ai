@@ -1,12 +1,16 @@
 import type { NextConfig } from "next";
 import { HIDDEN_PAGES } from "./app/lib/hiddenPages";
+import { MAP_SERVICE } from "./app/lib/mapService";
 
 // The planner cannot plan a trip without this key, so a deployment without it must not replace a working one.
 const host = process.env.VERCEL ? "Vercel" : process.env.NETLIFY ? "Netlify" : null;
 const deployment = process.env.VERCEL_ENV ?? process.env.CONTEXT ?? "local";
 const commit = (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.COMMIT_REF ?? "").slice(0, 7);
-if (host && !process.env.GOOGLE_MAPS_API_KEY?.trim()) {
-  throw new Error(`GOOGLE_MAPS_API_KEY is not set for the ${deployment} environment. Add it in ${host}, then redeploy.`);
+const mapKey = MAP_SERVICE === "tomtom" ? "TOMTOM_API_KEY" : "GOOGLE_MAPS_API_KEY";
+if (host && !process.env[mapKey]?.trim()) {
+  const missing = `${mapKey} is not set for the ${deployment} environment. Add it in ${host}, then redeploy.`;
+  if (deployment === "production") throw new Error(missing);
+  console.warn(missing);
 }
 
 // What the pages may load, and from where. Anything else is blocked by the browser, so

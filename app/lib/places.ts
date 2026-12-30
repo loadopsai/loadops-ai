@@ -27,4 +27,4 @@ export const askForCity = (state: string) => `${state} is a whole state. Add a c
 const TOO_BIG = ["administrative_area_level_1", "country"];
 /** Google's own answer on what it found, for spellings we do not know, such as "Misouri". */
 export const isTooBig = (types: string[] | undefined) => TOO_BIG.some((type) => types?.includes(type));
-export const askForSmaller = (place: string) => `Google read "${place.trim()}" as a whole state or country. Add a city, so the miles and profit are right.`;
+export const askForSmaller = (place: string) => `We read "${place.trim()}" as a whole state or country. Add a city, so the miles and profit are right.`;
