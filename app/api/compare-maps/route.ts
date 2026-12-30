@@ -11,8 +11,8 @@ export const maxDuration = 60;
 
 const MILE = 1609.34;
 const TIMEOUT_MS = 15_000;
-/** Two full tests a day for everyone together, so the planner keeps its own Google calls. */
-const TRIPS_PER_DAY = TRIPS.length * 2;
+/** For everyone together, so the planner keeps its own Google calls. A full test makes 5 route and up to 20 place calls. */
+const TESTS_PER_DAY = 4;
 const MAX_MILES_OFF_ROUTE = 1;
 const LONG_TRIP_MILES = 300;
 const TRUCK_BRANDS = /\b(love'?s|pilot|flying j|ta|travelcenters?|petro|ambest|road ranger|sapp bros|(truck|travel) ?(stop|plaza|cent(er|re)))\b/i;
@@ -165,9 +165,12 @@ export async function POST(req: NextRequest) {
   const chosen = Number.isInteger(trip) ? TRIPS[trip] : undefined;
   if (!chosen || (source !== "google" && source !== "geoapify")) return only("Choose a trip.", 400);
 
-  const { data: allowed, error } = await adminClient().rpc("take_google_calls", { p_kind: `compare ${source}`, p_count: 1, p_max: TRIPS_PER_DAY });
-  if (error) console.error("Compare could not be counted:", error.message);
-  if (!allowed) return only("This test can run 2 times a day. Please try again tomorrow.", 429);
+  const { data: allowed, error } = await adminClient().rpc("take_google_calls", { p_kind: `compare ${source}`, p_count: 1, p_max: TRIPS.length * TESTS_PER_DAY });
+  if (error) {
+    console.error("Compare could not be counted:", error.message);
+    return only("The test could not be counted, so nothing was looked up.", 503);
+  }
+  if (!allowed) return only(`Today's ${TESTS_PER_DAY} tests are used. Please try again tomorrow.`, 429);
 
   try {
     return NextResponse.json(source === "google"

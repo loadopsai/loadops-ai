@@ -9,6 +9,11 @@ import { TRIPS, type Drive, type GeoapifySide, type GoogleSide, type Place } fro
 type Answer<T> = T | { error: string };
 interface Row { google?: Answer<GoogleSide>; geoapify?: Answer<GeoapifySide> }
 
+const googleDone = (x?: Answer<GoogleSide>) => !!x && !("error" in x) && !!x.fuel && !!x.rest;
+const geoapifyDone = (x?: Answer<GeoapifySide>) => !!x && !("error" in x) && !!x.car && !!x.truck && !!x.fuel && !!x.rest;
+/** A later refusal must not wipe a result that is already on screen. */
+const better = <T extends object>(now: Answer<T>, before?: Answer<T>) => ("error" in now && before && !("error" in before) ? before : now);
+
 const SAME_PLACE_MILES = 0.5;
 const milesApart = (a: Place, b: Place) =>
   Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180)) * 69;
@@ -43,15 +48,24 @@ async function ask<T>(trip: number, source: string): Promise<Answer<T>> {
 export default function Compare() {
   const { user, loading } = usePlan();
   const [rows, setRows] = useState<Row[]>(TRIPS.map(() => ({})));
+  const [refused, setRefused] = useState("");
   const [state, setState] = useState<"ready" | "busy" | "done">("ready");
 
   const start = async () => {
     setState("busy");
-    setRows(TRIPS.map(() => ({})));
+    setRefused("");
+    // Only what is still missing is asked for, so a second press uses as little as possible.
     // One trip at a time, to stay inside the free plan's speed limit.
     for (const i of TRIPS.keys()) {
-      const [google, geoapify] = await Promise.all([ask<GoogleSide>(i, "google"), ask<GeoapifySide>(i, "geoapify")]);
-      setRows((now) => now.map((row, n) => (n === i ? { google, geoapify } : row)));
+      const old = rows[i];
+      const [google, geoapify] = await Promise.all([
+        googleDone(old.google) ? old.google! : ask<GoogleSide>(i, "google"),
+        geoapifyDone(old.geoapify) ? old.geoapify! : ask<GeoapifySide>(i, "geoapify"),
+      ]);
+      const row = { google: better(google, old.google), geoapify: better(geoapify, old.geoapify) };
+      if (row.google !== google && "error" in google) setRefused(google.error);
+      if (row.geoapify !== geoapify && "error" in geoapify) setRefused(geoapify.error);
+      setRows((now) => now.map((x, n) => (n === i ? row : x)));
     }
     setState("done");
   };
@@ -62,6 +76,8 @@ export default function Compare() {
     const words = [google && "error" in google ? google.error : "", ...(geoapify ? ("error" in geoapify ? [geoapify.error] : geoapify.problems) : [])];
     return [...new Set(words.filter(Boolean))].map((x) => `${name}: ${x}`);
   });
+  if (refused) problems.push(refused);
+  const complete = rows.every((row) => googleDone(row.google) && geoapifyDone(row.geoapify));
   const credits = rows.reduce((sum, row) => sum + (ok(row.geoapify)?.credits ?? 0), 0);
 
   return (
@@ -71,7 +87,10 @@ export default function Compare() {
         <p>The same 5 trips on both maps. This does not use your trips, and nothing is saved.</p>
       </div></div>
       {!user ? <Link href="/login" className="btn">Log In</Link> : (
-        <button type="button" className="btn" disabled={state === "busy"} onClick={start}>{state === "busy" ? "Testing… about 1 minute" : state === "done" ? "Test finished. Run again" : "Start the test"}</button>
+        <>
+          {!complete && <button type="button" className="btn" disabled={state === "busy"} onClick={start}>{state === "busy" ? "Testing… about 1 minute" : state === "done" ? "Try the missing parts again" : "Start the test"}</button>}
+          {state === "done" && <p className="map-test-done"><b>Test finished.</b> Take a screenshot before you refresh or close this page.</p>}
+        </>
       )}
       <div className="panel map-test">
         <table>
