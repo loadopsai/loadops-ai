@@ -2,7 +2,7 @@
 
 import { LuArrowRight, LuTruck, LuUsers } from "react-icons/lu";
 import { useState } from "react";
-import { PLANS, type Billing } from "@/app/lib/plans";
+import { PAID_TRIPS_DAYS, PLANS, type Billing } from "@/app/lib/plans";
 import { MAX_TRUCKS } from "@/app/lib/trucks";
 
 const LOOK = {
@@ -32,7 +32,7 @@ export default function Plans() {
                 <div className="price"><b>${plan[billing].price}</b> {billing === "monthly" ? "a month" : "a year"}</div>
                 <p>{billing === "monthly" ? `or $${plan.yearly.price} a year` : `That is $${plan.yearly.price / 12} a month`}{plan.id === "fleet" && `, or $${(plan[billing].price / (billing === "monthly" ? 1 : 12) / MAX_TRUCKS).toFixed(2)} a month for each of 5 trucks`}</p>
               </div>
-              <ul className="ticks">{look.points.map((p) => <li key={p}>{p}</li>)}</ul>
+              <ul className="ticks"><li><strong>{plan.tripsPerMonth} trips every {PAID_TRIPS_DAYS} days</strong></li>{look.points.map((p) => <li key={p}>{p}</li>)}</ul>
               <div className="role-foot"><a className={`btn wide${look.button}`} href={plan[billing].url}>Choose {plan.id === "solo" ? "Solo" : "Fleet"}<LuArrowRight aria-hidden="true" /></a></div>
             </div>
           );

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { askForCity, onlyState } from "@/app/lib/places";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 import { takeGoogleCalls } from "@/app/lib/server/googleCalls";
+import { checkSoloTruck } from "@/app/lib/server/soloTruck";
 import { giveTripBack, startTrip, type StartedTrip } from "@/app/lib/server/tripLimits";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -26,6 +28,7 @@ const HOS_MAX_DRIVING_HOURS = 11;
 const FETCH_TIMEOUT_MS = 12_000;
 // Google charges more for a route with over 10 stops on the way.
 const MAX_WAYPOINTS = 10;
+const MAX_PLACE_CHARS = 200;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -84,6 +87,7 @@ interface AlternativeRoute {
 interface RequestBody {
   origin:         string;
   destination:    string;
+  truck?:         { name: string; type: string };
   waypoints?:     string[];
   ratePerMile?:   number;
   avoidTolls?:    boolean;
@@ -259,6 +263,8 @@ async function fetchRoutes(
   }
 }
 
+const isPlace = (value: unknown): value is string => typeof value === "string" && value.trim() !== "" && value.length <= MAX_PLACE_CHARS;
+
 function parseDuration(duration: string): number {
   // Google returns e.g. "12345s"
   return parseInt(duration.replace("s", ""), 10) || 0;
@@ -276,7 +282,7 @@ export async function POST(req: NextRequest) {
     // ── Parse & validate ──────────────────────────────────────────────────────
     let body: RequestBody;
     try {
-      body = await req.json();
+      body = (await req.json()) ?? {};
     } catch {
       return NextResponse.json(
         { error: "Invalid JSON in request body." },
@@ -295,14 +301,18 @@ export async function POST(req: NextRequest) {
       dieselPricePerGallon,
     } = body;
 
-    if (!origin?.trim()) {
-      return NextResponse.json({ error: "Origin is required." }, { status: 400 });
+    if (![origin, destination].every(isPlace)) {
+      return NextResponse.json({ error: "Enter a pickup and a delivery." }, { status: 400 });
     }
-    if (!destination?.trim()) {
-      return NextResponse.json({ error: "Destination is required." }, { status: 400 });
+    for (const place of [origin, destination]) {
+      const state = onlyState(place);
+      if (state) return NextResponse.json({ error: askForCity(state) }, { status: 400 });
     }
-    if (!Array.isArray(waypoints) || waypoints.length > MAX_WAYPOINTS) {
+    if (!Array.isArray(waypoints) || waypoints.length > MAX_WAYPOINTS || !waypoints.every(isPlace)) {
       return NextResponse.json({ error: `A trip can have up to ${MAX_WAYPOINTS} stops on the way.` }, { status: 400 });
+    }
+    if (ratePerMile !== undefined && !Number.isFinite(ratePerMile)) {
+      return NextResponse.json({ error: "ratePerMile must be a number." }, { status: 400 });
     }
     if (truckMpg !== undefined && (typeof truckMpg !== "number" || truckMpg <= 0)) {
       return NextResponse.json({ error: "truckMpg must be a positive number." }, { status: 400 });
@@ -321,6 +331,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const wrongTruck = await checkSoloTruck(user, body.truck);
+    if (wrongTruck) return wrongTruck;
+
     // ── Trip limit ────────────────────────────────────────────────────────────
     const started = await startTrip(user);
     if (started instanceof NextResponse) return started;
@@ -335,19 +348,20 @@ export async function POST(req: NextRequest) {
     const { ok, status, data } = await fetchRoutes(payload, apiKey);
 
     if (!ok) {
-      const googleError = data?.error?.message ?? JSON.stringify(data);
+      // Google's own words can hold details about our account, so they stay in the log.
+      console.error(`Google Routes ${status}:`, data?.error?.message ?? data);
 
       // Surface actionable messages for the most common errors
       if (status === 400) {
         return NextResponse.json(
-          { error: `Address not found or invalid: ${googleError}` },
+          { error: "We could not find that pickup or delivery. Check the city and state." },
           { status: 400 }
         );
       }
       if (status === 403 || status === 401) {
         return NextResponse.json(
-          { error: "Google Maps API key is invalid or lacks Routes API access." },
-          { status: 403 }
+          { error: "Trip planning is not available right now. Please try again later." },
+          { status: 502 }
         );
       }
       if (status === 429) {
@@ -357,7 +371,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      return NextResponse.json({ error: googleError }, { status });
+      return NextResponse.json({ error: "The route could not be found right now. Please try again." }, { status: 502 });
     }
 
     const routes = data.routes ?? [];

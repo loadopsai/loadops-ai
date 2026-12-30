@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Policy, { Detail, Items, Support } from "@/app/component/site/Policy";
-import { PAID_TRIPS_PER_DAY, TRIAL_DAYS, TRIAL_TRIPS } from "@/app/lib/plans";
+import { PAID_TRIPS_DAYS, PAID_TRIPS_PER_DAY, PLANS, SOLO_TRUCK_CHANGE_DAYS, SOLO_TRUCK_CHANGES, TRIAL_DAYS, TRIAL_TRIPS } from "@/app/lib/plans";
 
 export const metadata: Metadata = { title: "Terms of Service", description: "The rules for using the LoadOps AI route planner." };
 
@@ -33,7 +33,7 @@ export default function TermsOfService() {
           <>
             <Items>{[
               <><b>Free trial.</b> New accounts can plan {TRIAL_TRIPS} trips free in the first {TRIAL_DAYS} days. We do not ask for a card, and the trial does not turn into a paid plan by itself. It includes everything in the Fleet plan except advice written by AI. We also limit how many free trips all new accounts can plan in one day, so on a busy day you may need to come back the next day.</>,
-              <><b>Plans.</b> Solo is for one truck. Fleet and dispatcher is for up to 5 trucks and adds truck and load comparing, trip history, a weekly report and driver messages. You can plan up to {PAID_TRIPS_PER_DAY} trips a day, which is far more than normal use. Prices are on the <Link href="/pricing">pricing page</Link>.</>,
+              <><b>Plans.</b> Solo is for one truck. You can change that truck {SOLO_TRUCK_CHANGES} times in {SOLO_TRUCK_CHANGE_DAYS} days. Fleet and dispatcher is for up to 5 trucks and adds truck and load comparing, trip history, a weekly report and driver messages. Solo can plan {PLANS[0].tripsPerMonth} trips and Fleet {PLANS[1].tripsPerMonth} trips in any {PAID_TRIPS_DAYS} days, and at most {PAID_TRIPS_PER_DAY} in one day. To keep the service running, we also limit how many trips the whole site can plan in one day. Prices are on the <Link href="/pricing">pricing page</Link>.</>,
               <><b>Payment.</b> Gumroad sells the plans and takes the payment under its own <a href="https://gumroad.com/terms" target="_blank" rel="noopener noreferrer">terms</a>. Pay with the same email you use to log in, so your plan switches on.</>,
               <><b>Renewal.</b> Plans renew by themselves each month or each year until you cancel. If a payment fails, we may stop paid access.</>,
               <><b>Cancelling.</b> Cancel at any time from your Gumroad receipt, or email us. You keep the planner until the end of the time you paid for.</>,

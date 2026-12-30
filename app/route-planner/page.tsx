@@ -7,8 +7,9 @@ import AuthShell from "@/app/component/site/AuthShell";
 import Plans from "@/app/component/site/Plans";
 import ProfitLines from "@/app/component/site/ProfitLines";
 import { routeMapUrl } from "@/app/lib/mapEmbed";
+import { askForCity, onlyState } from "@/app/lib/places";
 import { calcProfit, toNumber, usd, usdPerMile, type TripProfit } from "@/app/lib/profit";
-import { TRIAL_TRIPS } from "@/app/lib/plans";
+import { PAID_TRIPS_DAYS, PLANS, TRIAL_TRIPS } from "@/app/lib/plans";
 import { supabase } from "@/app/lib/supabase";
 import { readGarage, saveGarage, TRUCK_TYPES, type Garage, type Truck } from "@/app/lib/trucks";
 import type { User } from "@supabase/supabase-js";
@@ -29,20 +30,22 @@ const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight:
 
 type Trip = typeof START_TRIP;
 interface Result {
-  trip: Trip & { equipment: string };
+  trip: Trip & { equipment: string; truckName: string };
   live: LiveData;
   /** The planned trip that paid lookups are counted against. */
   tripId: string | null;
   plannedAt: number;
 }
 type StopKind = "stops" | "food";
-interface Failure { message: string; choosePlan?: boolean }
+interface Failure { message: string; choosePlan?: boolean; keepTruck?: { name: string; type: string } }
 
 class PlannerError extends Error {
-  choosePlan: boolean;
-  constructor(message: string, choosePlan = false) {
+  choosePlan?: boolean;
+  keepTruck?: Failure["keepTruck"];
+  constructor(message: string, { choosePlan, keepTruck }: Partial<Failure> = {}) {
     super(message);
     this.choosePlan = choosePlan;
+    this.keepTruck = keepTruck;
   }
 }
 
@@ -64,7 +67,7 @@ async function callPlanner<T>(path: string, body?: object, signal?: AbortSignal)
     signal,
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json) throw new PlannerError(json?.error || "The planner could not be reached. Please try again.", json?.choosePlan);
+  if (!res.ok || !json) throw new PlannerError(json?.error || "The planner could not be reached. Please try again.", json ?? {});
   return json;
 }
 
@@ -147,11 +150,10 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
   useEffect(() => () => current.current?.abort(), []);
 
   useEffect(() => {
-    if (!onTrial) return;
     let active = true;
-    callPlanner<{ tripsLeft: number | null }>("/api/trips-left").then((x) => active && setTripsLeft(x.tripsLeft), (err) => console.warn("Free trips were not counted:", err));
+    callPlanner<{ tripsLeft: number | null }>("/api/trips-left").then((x) => active && setTripsLeft(x.tripsLeft), (err) => console.warn("Trips left could not be read:", err));
     return () => { active = false; };
-  }, [onTrial]);
+  }, []);
 
   // Google charges for each search, so stops are looked up only when they are shown.
   const asked = useRef(new Set<string>());
@@ -174,7 +176,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
       });
     }, SAVE_AFTER_MS);
   };
-  const changeType = (type: string) => changeGarage({ ...garage, trucks: garage.trucks.map((t) => (t.id === truck.id ? { ...t, type } : t)) });
+  const changeTruck = (part: Partial<Truck>) => changeGarage({ ...garage, trucks: garage.trucks.map((t) => (t.id === truck.id ? { ...t, ...part } : t)) });
 
   const plan = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,11 +185,17 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
     current.current = run;
     setError(null);
     setAdvice(null);
-    const planned = { ...trip, equipment: truck.type };
+    const planned = { ...trip, equipment: truck.type, truckName: truck.name };
 
     try {
+      for (const place of [trip.pickup, trip.delivery]) {
+        const state = onlyState(place);
+        if (state) throw new PlannerError(askForCity(state));
+      }
       let next: Result;
       if (result && canReuse(result, trip)) {
+        const sameTruck = result.trip.truckName === truck.name && result.trip.equipment === truck.type;
+        if (!hasFleet && !sameTruck) await callPlanner("/api/solo-truck", { truck: { name: truck.name, type: truck.type } }, run.signal);
         next = { ...result, trip: planned };
       } else {
         setBusy(true);
@@ -212,8 +220,8 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
       return null;
     });
 
-    const { tripId, tripsLeft, ...route } = await callPlanner<RouteInfo & { tripId: string | null; tripsLeft: number | null }>("/api/google-route", { origin: pickup, destination: delivery }, signal);
-    if (onTrial) setTripsLeft(tripsLeft);
+    const { tripId, tripsLeft, ...route } = await callPlanner<RouteInfo & { tripId: string | null; tripsLeft: number | null }>("/api/google-route", { origin: pickup, destination: delivery, truck: { name: planned.truckName, type: planned.equipment } }, signal);
+    setTripsLeft(tripsLeft);
     const plannedAt = Date.now();
     const { origin } = route;
     const [weather, stops, traffic] = await Promise.all([
@@ -261,6 +269,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
           {view === "week" && <><h1>See what each truck <em>earned</em></h1><p>Loads, miles, costs and profit, from Monday to Sunday.</p></>}
         </div>
         {trialEndsAt && <div className="trial">{tripsLeft !== null && <><b>{tripsLeft} of {TRIAL_TRIPS} free trips left.</b> </>}Your trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. <Link href="/pricing">See plans</Link></div>}
+        {!onTrial && tripsLeft !== null && <div className="trial"><b>{tripsLeft} of {PLANS[hasFleet ? 1 : 0].tripsPerMonth} trips left.</b> Each trip comes back {PAID_TRIPS_DAYS} days after you plan it.</div>}
       </div>
       <nav className="views" aria-label="Planner">
         {VIEWS.map(([id, Icon, name]) => <button key={id} type="button" aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}><Icon aria-hidden="true" />{name}{id !== "plan" && !hasFleet && <LuLock aria-label="Fleet plan" className="tab-lock" />}</button>)}
@@ -273,7 +282,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
             <legend>The load</legend>
             <label className="field full"><span><LuMapPin aria-hidden="true" />Pickup</span><input required minLength={3} placeholder="Dallas, TX" {...field("pickup")} /></label>
             <label className="field full"><span><LuFlag aria-hidden="true" />Delivery</span><input required minLength={3} placeholder="Atlanta, GA" {...field("delivery")} /></label>
-            <label className="field">Truck type<select value={truck.type} onChange={(e) => changeType(e.target.value)}>{TRUCK_TYPES.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="field">Truck type<select value={truck.type} onChange={(e) => changeTruck({ type: e.target.value })}>{TRUCK_TYPES.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="field">Weight (lbs)<input {...number} placeholder="44000" {...field("weight")} /></label>
             <label className="field">Load pays ($)<input required {...number} placeholder="2400" {...field("rate")} /></label>
             <label className="field">Fuel budget ($)<input {...number} placeholder="800" {...field("fuelBudget")} /></label>
@@ -282,7 +291,8 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
           </fieldset>
           <TruckForm garage={garage} truck={truck} hasFleet={hasFleet} saveNote={saveNote} onPick={setTruckId} onChange={changeGarage} />
           <div className="rp-foot">
-            <div role="status">{error && <p className="msg bad">{error.message}{error.choosePlan && <> <Link href="/pricing">See plans</Link></>}</p>}</div>
+            <div role="status">{error && <p className="msg bad">{error.message}{error.choosePlan && <> <Link href="/pricing">See plans</Link></>}</p>}
+              {error?.keepTruck && <button type="button" className="btn ghost wide keep-truck" onClick={() => { changeTruck(error.keepTruck!); setError(null); }}>Go back to {error.keepTruck.name}</button>}</div>
             <button className="btn wide" disabled={busy}>{busy ? "Planning…" : <>Plan This Trip<LuArrowRight aria-hidden="true" /></>}</button>
           </div>
         </form>

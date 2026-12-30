@@ -2,8 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { getAccess, type Access } from "@/app/lib/access";
 import { paidPlanEnded } from "./paidPlan";
+import type { SoloTruck } from "./soloTruck";
 
-export interface PlannerUser { id: string; email: string; access: Access }
+export interface PlannerUser { id: string; email: string; access: Access; soloTruck?: SoloTruck }
 
 /**
  * Stops anyone who is not on a trial or paid plan from using the planner's
@@ -44,5 +45,5 @@ export async function requirePlannerAccess(req: Request): Promise<NextResponse |
   if (!access.canUseRoutePlanner) {
     return NextResponse.json({ error: "Your trial or plan has ended. Choose a plan on the pricing page to keep planning trips." }, { status: 403 });
   }
-  return { id: user.id, email: user.email, access };
+  return { id: user.id, email: user.email, access, soloTruck: user.app_metadata?.solo_truck };
 }
