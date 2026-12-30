@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { requireInternalSecret } from "@/app/lib/server/requireInternalSecret";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -7,6 +8,9 @@ const supabase = createClient(
 );
 
 export async function POST(req: Request) {
+  const denied = requireInternalSecret(req);
+  if (denied) return denied;
+
   try {
     const { loadId } = await req.json();
 

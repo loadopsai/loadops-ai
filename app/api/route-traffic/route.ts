@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { takeCalls } from "@/app/lib/server/googleCalls";
 
 // ---------- Types ----------
 
@@ -79,6 +80,8 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+
+    if (!(await takeCalls("traffic", 1))) throw new HttpError(429, "Today's traffic limit is reached. Please try again tomorrow.");
 
     const url = `${TOMTOM_URL}?point=${lat},${lon}&key=${apiKey}`;
 

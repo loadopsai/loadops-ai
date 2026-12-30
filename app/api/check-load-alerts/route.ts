@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { requireInternalSecret } from "@/app/lib/server/requireInternalSecret";
 import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -8,7 +9,10 @@ const supabase = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY!
 );
 
-export async function GET() {
+export async function GET(req: Request) {
+  const denied = requireInternalSecret(req);
+  if (denied) return denied;
+
   try {
     // Get all active subscribers
     const { data: subscribers } = await supabase

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireInternalSecret } from "@/app/lib/server/requireInternalSecret";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -110,6 +111,10 @@ function parseIncidents(data: TomTomIncidentDetailsResponse): TrafficIncident[] 
 // ── Route ─────────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
+  // Switched off for visitors: it costs money, and only hidden pages use it.
+  const denied = requireInternalSecret(req);
+  if (denied) return denied;
+
   try {
     const apiKey = process.env.TOMTOM_API_KEY;
     if (!apiKey) {
