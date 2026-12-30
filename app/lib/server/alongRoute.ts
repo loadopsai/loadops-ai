@@ -103,3 +103,22 @@ export function spreadOut<T extends { mile: number; milesOff: number }>(places: 
   }
   return [...closest.values()].sort((a, b) => a.mile - b.mile);
 }
+
+/**
+ * Picks places so the driver passes one about every `every` miles, with no long gap while there
+ * is anything to choose. A lower `cost` wins between places at about the same distance.
+ */
+export function evenlyAlong<T extends { mile: number }>(places: T[], every: number, cost: (place: T) => number): T[] {
+  const ahead = [...places].sort((a, b) => a.mile - b.mile);
+  const picked: T[] = [];
+  for (let from = 0; ;) {
+    const near = ahead.filter((p) => p.mile > from + every * 0.6 && p.mile <= from + every * 1.3);
+    // Nothing at the right distance: the last one before it, or else the first one after it.
+    const other = ahead.filter((p) => p.mile > from + every * 0.2 && p.mile <= from + every * 0.6).at(-1) ?? ahead.find((p) => p.mile > from + every * 1.3);
+    const score = (p: T) => Math.abs(p.mile - from - every) / every + cost(p);
+    const next = near.length ? near.reduce((best, p) => (score(p) < score(best) ? p : best)) : other;
+    if (!next) return picked;
+    picked.push(next);
+    from = next.mile;
+  }
+}

@@ -23,7 +23,7 @@ import SaveLoad from "./SaveLoad";
 import WeeklyReport from "./WeeklyReport";
 import DriverMessage, { driverText } from "./DriverMessage";
 import TruckCompare from "./TruckCompare";
-import { clock, drivingText, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planTrip, roadStep, stopsToList, tripForecast, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
+import { clock, drivingText, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planFuel, planTrip, roadStep, stopsToList, tripForecast, weatherWarning, type FuelPlan, type PlannedStop, type TripPlan } from "./tripPlan";
 import TripMap from "./TripMap";
 import TruckForm from "./TruckForm";
 
@@ -354,7 +354,9 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
     tolls: toNumber(inputs.tolls), mpg: toNumber(truck.mpg), fuelPrice: toNumber(garage.fuelPrice), otherPerMile: toNumber(truck.otherPerMile),
   });
   const plan = planTrip(route, toNumber(inputs.emptyMiles), stops, zoneShift(weather));
-  const listed = stopsToList(stops, plan);
+  const fuel = planFuel(route.distanceMiles, toNumber(inputs.emptyMiles), toNumber(truck.mpg), truck.type, stops, plan);
+  const listed = stopsToList(stops, plan, fuel.fills);
+  const emptyReturn = route.distanceMiles * (toNumber(garage.fuelPrice) / toNumber(truck.mpg) + toNumber(truck.otherPerMile));
   const misread = [trip.pickup, trip.delivery].flatMap((typed, i) => {
     const found = route.places?.[i ? route.places.length - 1 : 0];
     return found && !found.toLowerCase().includes(typed.split(",")[0].trim().toLowerCase()) ? [`We read "${typed.trim()}" as ${found}.`] : [];
@@ -396,7 +398,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
             {profit && <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />}
             <div className="advice">
               <small><LuCircleCheck aria-hidden="true" />Best recommendation</small>
-              <p className="best">{profit && loadVerdict(toNumber(inputs.rate), profit, route.tollMiles)} {(!profit || profit.profit > 0) && roadStep(plan)}</p>
+              <p className="best">{profit && loadVerdict(toNumber(inputs.rate), profit, plan.leave.arriveDay + 1, emptyReturn, route.tollMiles)} {(!profit || profit.profit > 0) && roadStep(plan)}</p>
               {points.length > 0 && (
                 <>
                   <small><LuSparkles aria-hidden="true" />{advice ? "AI advice for your truck and load" : "For your truck and load"}</small>
@@ -405,7 +407,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
               )}
             </div>
             <TripAdvice trip={trip} route={route} plan={plan} weather={weather} />
-            {profit && <MoneyAdvice trip={trip} miles={route.distanceMiles} profit={profit} mpg={toNumber(truck.mpg)} fuelPrice={toNumber(garage.fuelPrice)} otherPerMile={toNumber(truck.otherPerMile)} fuelStop={plan.fuelStop} />}
+            {profit && <MoneyAdvice trip={trip} profit={profit} mpg={toNumber(truck.mpg)} fuelPrice={toNumber(garage.fuelPrice)} emptyReturn={emptyReturn} fuel={fuel} stopsKnown={stops.fuelStops !== undefined} />}
           </>
         )}
         {tab === MAP_TAB && TOMTOM && <TripMap route={route} stops={listed} pickup={trip.pickup} delivery={trip.delivery} />}
@@ -492,15 +494,15 @@ function TripAdvice({ trip, route, plan, weather }: { trip: { pickup: string; de
   );
 }
 
-function MoneyAdvice({ trip, miles, profit, mpg, fuelPrice, otherPerMile, fuelStop }: { trip: { pickup: string; delivery: string }; miles: number; profit: TripProfit; mpg: number; fuelPrice: number; otherPerMile: number; fuelStop: Stop | null }) {
+function MoneyAdvice({ trip, profit, mpg, fuelPrice, emptyReturn, fuel, stopsKnown }: { trip: { pickup: string; delivery: string }; profit: TripProfit; mpg: number; fuelPrice: number; emptyReturn: number; fuel: FuelPlan; stopsKnown: boolean }) {
   const saved = profit.fuel - (profit.totalMiles / (mpg + 0.5)) * fuelPrice;
-  const emptyReturn = miles * (fuelPrice / mpg + otherPerMile);
   const left = profit.profit - emptyReturn;
   return (
     <>
       <Info icon={<LuFuel />} title="Fuel plan" tone="green">
         You need about {Math.ceil(profit.totalMiles / mpg).toLocaleString("en-US")} gallons.{" "}
-        {fuelStop && <>You can fill up at <StopLink stop={fuelStop} /> ({mileText(fuelStop.mile)}) while you are stopped there anyway. </>}
+{fuel.fills.length === 0 ? "If you start with a full tank, you should not need to fill up on the way. "
+          : stopsKnown && <>Start with a full tank and fill up {fuel.fills.length === 1 ? "once" : `${fuel.fills.length} times`}: {fuel.fills.map((s, i) => <span key={s.mile}>{i > 0 && ", then "}{s.place ? <><StopLink stop={s.place} /> ({mileText(s.mile)})</> : `at a fuel stop ${lookBy(s.mile)}`}</span>)}. This counts on about {fuel.legMiles} miles from a tank, so stop sooner if yours is smaller. </>}
         {saved >= 1 && `Each half mile per gallon you gain saves about ${usd(saved)} on this trip. Slower speed and less idling help most.`}
       </Info>
       <Info icon={<LuUndo2 />} title="Finding a load back" tone="purple">

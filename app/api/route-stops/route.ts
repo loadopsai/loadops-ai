@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { decodePolyline, encodePolyline, locateOnRoute, milesAtPoints, splitRoute, spreadOut, thin, type Point } from "@/app/lib/server/alongRoute";
+import { decodePolyline, encodePolyline, evenlyAlong, locateOnRoute, milesAtPoints, splitRoute, spreadOut, thin, type Point } from "@/app/lib/server/alongRoute";
 import { MAP_SERVICE } from "@/app/lib/mapService";
-import { isTruckStop } from "@/app/route-planner/tripPlan";
+import { isBigChain, isTruckStop } from "@/app/route-planner/tripPlan";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 import { takeMapCalls } from "@/app/lib/server/googleCalls";
 import { askTomTom } from "@/app/lib/server/tomtom";
@@ -37,8 +37,10 @@ const TOMTOM_POINTS_PER_SEARCH = 200;
 const TOMTOM_MAX_DETOUR_SECONDS = 600;
 /** A rest area on the other side of the highway takes longer to reach than one on yours. */
 const REST_AREA_DETOUR_SECONDS = 300;
-/** Sent for choosing where to stop. The page lists only the main ones. */
-const MOST_STOPS = 60;
+/** Sent for choosing where to stop. The page lists only the main ones. Enough for coast to coast. */
+const MOST_STOPS = 300;
+/** How far apart the listed stops are. A very long trip gets wider gaps, so the list stays short. */
+const milesBetweenStops = (tripMiles: number) => Math.max(Math.min(100, tripMiles / 3.5), tripMiles / 18);
 /** Map services list some toll and bridge plazas as rest areas. Trucks cannot rest there. */
 const isTollPlaza = (name: string) => /\b(toll|bridge|tunnel)\b/i.test(name) && !/\b(rest|service|welcome|travel)\b/i.test(name);
 const TOMTOM_GROUPS = { truckStops: "7358", restAreas: "7395", fuel: "7311", food: "7315" };
@@ -108,14 +110,23 @@ export async function POST(req: NextRequest) {
   const refused = await claimTripPart(user, tripId, kind);
   if (refused) return refused;
 
-  const stopsToShow = Math.min(8, Math.max(3, Math.round(distanceMiles / 100)));
+  const placesToEat = Math.min(8, Math.max(3, Math.round(distanceMiles / 100)));
   /** Puts places in driving order, spread over the trip. A real truck stop wins over a fuel station near it. */
   const inOrder = (places: Found[], truckStopsFirst: boolean) => {
-    const located = places.flatMap((place) => {
+    // The parts of a long trip share an edge, so one place can be found twice.
+    const unique = [...new Map(places.map((place) => [`${place.name} ${place.at}`, place])).values()];
+    const located = unique.flatMap((place) => {
       const { mile, milesOff } = locateOnRoute(place.at, points, miles);
       return milesOff > MAX_MILES_OFF_ROUTE ? [] : [{ ...place, mile, milesOff: milesOff + (truckStopsFirst && !isTruckStop(place.name) ? MAX_MILES_OFF_ROUTE : 0) }];
     });
-    const main = spreadOut(located, lineMiles, stopsToShow);
+    const chainCost = (name: string) => (!truckStopsFirst || isBigChain(name) ? 0 : 0.3);
+    const every = milesBetweenStops(lineMiles);
+    // An ordinary fuel station is listed only where no truck stop is near.
+    const truckStopMiles = truckStopsFirst ? located.filter((place) => isTruckStop(place.name)).map((place) => place.mile) : [];
+    const worthListing = located.filter((place) => !truckStopsFirst || isTruckStop(place.name) || !truckStopMiles.some((mile) => Math.abs(mile - place.mile) < every));
+    const main = kind === "food"
+      ? spreadOut(located, lineMiles, placesToEat)
+      : evenlyAlong(worthListing, every, (place) => chainCost(place.name) + (place.milesOff % MAX_MILES_OFF_ROUTE) / (2 * MAX_MILES_OFF_ROUTE));
     const others = located.filter((place) => !main.includes(place) && (!truckStopsFirst || isTruckStop(place.name))).slice(0, MOST_STOPS);
     return [...main, ...(kind === "stops" ? others : [])].sort((a, b) => a.mile - b.mile).map((place) => ({
       name: place.name, address: place.address, mapUrl: place.mapUrl, lat: place.at[0], lon: place.at[1],

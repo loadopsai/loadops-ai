@@ -1,3 +1,4 @@
+import { vehicleFor } from "@/app/lib/mapService";
 import { usd, type TripProfit } from "@/app/lib/profit";
 import type { Forecast, Stop, Stops } from "./advice";
 
@@ -25,6 +26,9 @@ const CHAIN_WITHIN_HOURS = 2.5;
 const NIGHT_WINDOW = { from: 6, to: 10 };
 const BREAK_WINDOW = { from: 3, to: 7.5 };
 const THIN_PROFIT = 0.15;
+// Our own rule of thumb for a good load: keep a quarter of the pay, and $200 for each day away.
+const GOOD_PROFIT = 0.25;
+const GOOD_PER_DAY = 200;
 
 const TRUCK_STOP = /truck\s?(stop|plaza|station|center)|travel\s?(stop|center|centre|plaza)|\bpilot\b|flying j|\blove'?s\b|\bpetro\b(?![\s-]?(mart|canada))|\bone\s?9\b|\bTA\b|road ranger|roady'?s|sapp bro|\bambest\b/i;
 // The large chains, which usually have the most truck parking.
@@ -33,6 +37,9 @@ const BIG_CHAIN = /\bpilot\b|flying j|\blove'?s\b|petro stopping|travelcenters o
 const NO_BIG_TRUCKS = /buc-?ee/i;
 /** Goes by the name, because map services also list ordinary fuel stations as truck stops. */
 export const isTruckStop = (name: string) => TRUCK_STOP.test(name) && !NO_BIG_TRUCKS.test(name);
+
+/** A chain that usually has a lot of truck parking. */
+export const isBigChain = (name: string) => BIG_CHAIN.test(name) && isTruckStop(name);
 
 export interface PlannedStop {
   /** The place, or the last good mile to stop when no place was found. */
@@ -54,7 +61,6 @@ export interface TripPlan {
   /** The break on every day that needs one. */
   breaks: (PlannedStop & { day: number })[];
   nights: PlannedStop[];
-  fuelStop: Stop | null;
   /**
    * Clock times are local: the start and the nights in pickup time, the arrival in delivery time.
    * Night hours count on from midnight before the start, so 28 is 4 AM the next day.
@@ -132,21 +138,44 @@ export function planTrip(route: { distanceMiles: number; driveHours: number }, e
 
   const driveHours = (route.distanceMiles + emptyMiles) / mph;
   const firstBreak = breaks.find((s) => s.day === 1) ?? null;
-  const planned = [...nights, ...(firstBreak ? [firstBreak] : [])].find((s) => s.hasFuel);
   return {
     driveHours,
     mph,
     breakStop: firstBreak,
     breaks,
     nights,
-    fuelStop: planned?.place ?? null,
     leave: pickStart(days, zoneShift),
   };
 }
 
+// Gallons to drive on before filling up again, a careful guess that leaves some in the tank.
+// Most highway tractors hold 200 gallons or more.
+const USABLE_GALLONS = { semi: 120, hotshot: 35, box: 35, car: 18 };
+const LONGEST_FUEL_LEG = 650;
+
+export interface FuelStop { mile: number; place: Stop | null }
+export interface FuelPlan { legMiles: number; fills: FuelStop[] }
+
+/** Where to fill up when starting full. It uses the night and break stops when they are far enough along. */
+export function planFuel(tripMiles: number, emptyMiles: number, mpg: number, truckType: string, stops: Stops, { nights, breaks }: TripPlan): FuelPlan {
+  const legMiles = Math.round(Math.min(LONGEST_FUEL_LEG, USABLE_GALLONS[vehicleFor(truckType)] * mpg) / 10) * 10;
+  const planned = [...nights, ...breaks].filter((s) => s.hasFuel).flatMap((s) => s.place ?? []);
+  const fills: FuelStop[] = [];
+  if (!(legMiles > 0)) return { legMiles, fills };
+  for (let from = -emptyMiles; tripMiles - from > legMiles;) {
+    const inReach = (list: Stop[]) => list.filter((s) => s.mile > from + legMiles / 2 && s.mile <= from + legMiles).sort((a, b) => a.mile - b.mile).at(-1);
+    const all = stops.fuelStops ?? [];
+    const place = inReach(planned) ?? inReach(all.filter((s) => isTruckStop(s.name))) ?? inReach(all) ?? null;
+    const mile = place?.mile ?? from + legMiles;
+    fills.push({ mile, place });
+    from = mile;
+  }
+  return { legMiles, fills };
+}
+
 /** The stops worth listing: some spread over the trip, and every one the plan names. */
-export function stopsToList(stops: Stops, { nights, breaks }: TripPlan): Stops {
-  const named = [...nights, ...breaks].map((s) => s.place);
+export function stopsToList(stops: Stops, { nights, breaks }: TripPlan, fuel: FuelStop[] = []): Stops {
+  const named = [...[...nights, ...breaks].map((s) => s.place), ...fuel.map((s) => s.place)];
   const list = (all: Stop[] | null | undefined) => all?.filter((s) => s.main !== false || named.includes(s)) ?? all;
   return { ...stops, fuelStops: list(stops.fuelStops), restStops: list(stops.restStops) };
 }
@@ -178,14 +207,19 @@ export const lookBy = (mile: number) => (mile > 0 ? `before mile ${num(mile)}` :
 const placeText = (stop: PlannedStop) => (stop.place ? `${stop.place.name}, ${mileText(stop.mile)}` : `a truck stop ${lookBy(stop.mile)}`);
 
 /** Whether the load is worth it, from what it pays and what it costs. */
-export function loadVerdict(rate: number, trip: TripProfit, tollMiles?: number): string {
+export function loadVerdict(rate: number, trip: TripProfit, days: number, emptyReturn: number, tollMiles?: number): string {
   const { profit, totalCost, tolls } = trip;
   if (profit <= 0) return `Do not take this load at ${usd(rate)}. It costs you about ${usd(totalCost)} to run. Ask for more than that, or pass.`;
   const checkTolls = tolls ? ""
     : tollMiles === undefined ? " You entered no tolls, so check those first."
     : tollMiles > 0 ? ` This route has ${tollMiles >= 1.5 ? `about ${num(Math.round(tollMiles))} miles of toll road` : "a toll road or bridge"} and you entered no tolls, so add them first.`
     : " We found no toll roads on this route.";
-  if (profit < rate * THIN_PROFIT) return `Ask for more before you take this load. You would keep only about ${usd(profit)} of ${usd(rate)}.${checkTolls}`;
+  const goodRate = Math.ceil(Math.max(totalCost / (1 - GOOD_PROFIT), totalCost + days * GOOD_PER_DAY) / 50) * 50;
+  if (profit < rate * THIN_PROFIT) return `Ask for more before you take this load. You would keep only about ${usd(profit)} of ${usd(rate)}. Try for about ${usd(goodRate)}.${checkTolls}`;
+  if (profit < rate * GOOD_PROFIT || profit < days * GOOD_PER_DAY) {
+    const wayHome = emptyReturn > profit ? ` Driving back empty would cost more than that, so have a load back ready first.` : "";
+    return `Be careful with this load. It covers your costs, but you keep only about ${usd(profit)}${days > 1 ? ` for ${days} days away` : ""}.${wayHome} Try for about ${usd(goodRate)}.${checkTolls}`;
+  }
   return `The numbers work for this load. You keep about ${usd(profit)}. If the broker asks for a lower price, ${usd(totalCost)} only covers your costs.${checkTolls}`;
 }
 
