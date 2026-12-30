@@ -9,5 +9,7 @@ export interface TomTomSide {
   fuel: TomTomStop[] | null;
   rest: TomTomStop[] | null;
   searches: number;
+  /** How many places TomTom gave for each search, and how many were left out. */
+  checks: string[];
   problems: string[];
 }

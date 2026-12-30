@@ -107,6 +107,9 @@ export default function TomTomTest() {
         </table>
       </div>
       {searches > 0 && <p>TomTom searches used: {searches}. Each search gives at most 20 places.</p>}
+      {answers.map((answer, i) => !!good(answer)?.checks.length && (
+        <p key={TRIPS[i].from}><small><b>{TRIPS[i].from} → {TRIPS[i].to}</b>{good(answer)!.checks.map((x) => <span key={x}><br />{x}</span>)}</small></p>
+      ))}
       {problems.length > 0 && <div className="msg bad">{problems.map((x) => <p key={x}>{x}</p>)}</div>}
       <p><small>© TomTom</small></p>
     </div></div>

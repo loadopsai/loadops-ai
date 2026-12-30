@@ -13,11 +13,13 @@ export const maxDuration = 60;
 const TOMTOM = "https://api.tomtom.com";
 const MILE = 1609.34;
 const TIMEOUT_MS = 20_000;
-/** One full test makes about 100 searches, and TomTom gives 2,500 free each month. */
-const TESTS_PER_DAY = 3;
+/** One full test makes about 150 searches, and TomTom gives 2,500 free each month. */
+const TESTS_PER_DAY = 5;
 /** The free plan allows 5 calls a second. */
 const CALL_EVERY_MS = 220;
 const MILES_PER_SEARCH = 200;
+/** Fuel stations are so many that 20 places fill up sooner. */
+const MILES_PER_FUEL_SEARCH = 100;
 const PLACES_PER_SEARCH = 20;
 const MAX_MILES_OFF_ROUTE = 1;
 const MAX_DETOUR_SECONDS = 600;
@@ -33,6 +35,8 @@ const KINDS = {
 };
 /** Big truck stop chains are often listed as fuel stations, so they are also looked for by brand. */
 const TRUCK_CHAINS = ["Pilot", "Flying J", "Love's", "Love's Travel Stop", "TA", "TravelCenters of America", "Petro", "Petro Stopping Centers", "AMBEST", "Road Ranger", "Sapp Bros"];
+/** The same chains by name, to pick them out of the fuel stations. */
+const CHAIN_NAME = /\b(pilot|flying j|love'?s|travelcenters? of america|ta (travel|express|petro)|petro stopping|ambest|road ranger|sapp bro)/i;
 /** The same name this close together is one place, or its other side of the highway. */
 const SAME_STOP_MILES = 2;
 
@@ -40,6 +44,10 @@ const only = (error: string, status: number) => NextResponse.json({ error }, { s
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 interface Route { summary?: { lengthInMeters: number; travelTimeInSeconds: number }; legs?: { points: { latitude: number; longitude: number }[] }[] }
+interface Ask { words: string; groups?: { names: string[]; id: number }[]; brands?: string[] }
+class TomTomError extends Error {
+  constructor(readonly status: number, words: string) { super(`TomTom ${status}: ${words}`); }
+}
 interface Group { id: number; name: string; synonyms?: string[] }
 interface Found { poi?: { name?: string }; position?: { lat: number; lon: number } }
 
@@ -63,7 +71,7 @@ function tidy(stops: TomTomStop[]): TomTomStop[] {
 }
 
 async function askTomTom(from: string, to: string, key: string): Promise<TomTomSide> {
-  const side: TomTomSide = { car: null, truck: null, truckStops: null, fuel: null, rest: null, searches: 0, problems: [] };
+  const side: TomTomSide = { car: null, truck: null, truckStops: null, fuel: null, rest: null, searches: 0, checks: [], problems: [] };
   let nextCall = Date.now();
   const call = async (path: string, params: Record<string, string>, body?: object) => {
     const wait = nextCall - Date.now();
@@ -75,7 +83,7 @@ async function askTomTom(from: string, to: string, key: string): Promise<TomTomS
     });
     const data = await res.json().catch(() => ({}));
     const words = data.detailedError?.message ?? data.error?.description ?? data.errorText ?? data.error ?? "no details";
-    if (!res.ok) throw new Error(`TomTom ${res.status}: ${(typeof words === "string" ? words : JSON.stringify(words)).slice(0, 160)}`);
+    if (!res.ok) throw new TomTomError(res.status, (typeof words === "string" ? words : JSON.stringify(words)).slice(0, 160));
     return data;
   };
   const optional = <T,>(part: string, work: Promise<T>) => work.catch((err): null => {
@@ -110,30 +118,59 @@ async function askTomTom(from: string, to: string, key: string): Promise<TomTomS
   const groups = await optional("Kinds of places", call("/search/2/poiCategories.json", {}));
   if (!groups) return side;
   const miles = milesAtPoints(route.points);
-  const parts = splitRoute(route.points, miles, Math.ceil(route.drive.miles / MILES_PER_SEARCH)).map((part) => thin(part, milesAtPoints(part)));
+  const partsOf = (length: number) => splitRoute(route.points, miles, Math.ceil(route.drive.miles / length)).map((part) => thin(part, milesAtPoints(part)));
+  const parts = partsOf(MILES_PER_SEARCH);
+  const shortParts = partsOf(MILES_PER_FUEL_SEARCH);
 
   const groupId = ({ names, id }: { names: string[]; id: number }) =>
     (groups.poiCategories as Group[] | undefined)?.find((group) => [group.name, ...(group.synonyms ?? [])].some((name) => names.includes(name.toLowerCase())))?.id ?? id;
-  const search = async (kinds: { names: string[]; id: number }[], brands?: string[]): Promise<TomTomStop[]> => {
-    const pages = await Promise.all(parts.map(async (part): Promise<Found[]> => {
-      side.searches += 1;
-      const { results = [] } = await call(`/search/2/searchAlongRoute/${encodeURIComponent(kinds[0].names[0])}.json`, {
-        categorySet: kinds.map(groupId).join(","), ...(brands && { brandSet: brands.join(",") }), limit: String(PLACES_PER_SEARCH), maxDetourTime: String(MAX_DETOUR_SECONDS), spreadingMode: "plan",
-      }, { route: { points: part.map(([lat, lon]) => ({ lat, lon })) } });
-      return results;
-    }));
-    const found = pages.flat().flatMap(({ poi, position }) => {
-      if (!position) return [];
-      const { mile, milesOff } = locateOnRoute([position.lat, position.lon], route.points, miles);
+  const askPart = async (part: Point[], { words, groups: kinds, brands }: Ask): Promise<Found[]> => {
+    side.searches += 1;
+    const { results = [] } = await call(`/search/2/searchAlongRoute/${encodeURIComponent(words)}.json`, {
+      ...(kinds && { categorySet: kinds.map(groupId).join(",") }), ...(brands && { brandSet: brands.join(",") }),
+      limit: String(PLACES_PER_SEARCH), maxDetourTime: String(MAX_DETOUR_SECONDS), spreadingMode: "plan",
+    }, { route: { points: part.map(([lat, lon]) => ({ lat, lon })) } });
+    return results;
+  };
+  /**
+   * Search words only match places with those words in their name, so the group is asked for without words first.
+   * The next way of asking is used only when TomTom refuses one, or finds nothing with it.
+   */
+  const search = async (name: string, along: Point[][], ways: Ask[]): Promise<TomTomStop[]> => {
+    let pages: Found[][] = [];
+    let used = 0;
+    let refusal: unknown = null;
+    for (const [i, way] of ways.entries()) {
+      try {
+        const first = await askPart(along[0], way);
+        pages = [first, ...await Promise.all(along.slice(1).map((part) => askPart(part, way)))];
+        used = i + 1;
+        refusal = null;
+        if (pages.some((page) => page.length)) break;
+      } catch (err) {
+        if (!(err instanceof TomTomError && err.status === 400)) throw err;
+        if (!used) refusal = err;
+      }
+    }
+    if (refusal) throw refusal;
+    const places = pages.flat().filter((place) => place.position);
+    const near = places.flatMap(({ poi, position }) => {
+      const { mile, milesOff } = locateOnRoute([position!.lat, position!.lon], route.points, miles);
       return milesOff <= MAX_MILES_OFF_ROUTE ? [{ name: poi?.name ?? "No name", mile: Math.round(mile) }] : [];
     });
-    return tidy(found);
+    const stops = tidy(near);
+    side.checks.push(`${name}: TomTom gave ${places.length}. Left out ${places.length - near.length} more than ${MAX_MILES_OFF_ROUTE} mile from the road and ${near.length - stops.length} repeats. Kept ${stops.length}. Full searches: ${pages.filter((page) => page.length >= PLACES_PER_SEARCH).length} of ${pages.length}. Way ${used}.`);
+    return stops;
   };
+  const byGroup = (kind: { names: string[]; id: number }): Ask[] => [{ words: "", groups: [kind] }, { words: kind.names[0], groups: [kind] }];
   const [listed, chains, fuel, rest] = await Promise.all([
-    optional("Truck stops", search([KINDS.truckStops])), optional("Truck stop chains", search([KINDS.fuel, KINDS.truckStops], TRUCK_CHAINS)),
-    optional("Fuel stops", search([KINDS.fuel])), optional("Rest areas", search([KINDS.rest])),
+    optional("Truck stops", search("Truck stops", parts, byGroup(KINDS.truckStops))),
+    optional("Truck stop chains", search("Truck stop chains", shortParts, [{ words: "", groups: [KINDS.fuel], brands: TRUCK_CHAINS }, { words: "", brands: TRUCK_CHAINS }])),
+    optional("Fuel stops", search("Fuel stops", shortParts, byGroup(KINDS.fuel))),
+    optional("Rest areas", search("Rest areas", parts, byGroup(KINDS.rest))),
   ]);
-  side.truckStops = listed && chains && tidy([...listed, ...chains]);
+  // One search that fails must not hide what the others found.
+  if (listed || chains || fuel) side.truckStops = tidy([...(listed ?? []), ...(chains ?? []), ...(fuel ?? []).filter((stop) => CHAIN_NAME.test(stop.name))]);
   side.fuel = fuel;
   side.rest = rest;
   return side;
