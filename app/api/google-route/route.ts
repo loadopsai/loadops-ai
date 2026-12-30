@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { askForCity, onlyState } from "@/app/lib/places";
+import { askForCity, askForSmaller, isTooBig, onlyState } from "@/app/lib/places";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 import { takeGoogleCalls } from "@/app/lib/server/googleCalls";
 import { checkSoloTruck } from "@/app/lib/server/soloTruck";
@@ -113,6 +113,7 @@ interface GoogleRoute {
 
 interface GoogleRoutesApiResponse {
   routes?: GoogleRoute[];
+  geocodingResults?: { origin?: { type?: string[] }; destination?: { type?: string[] } };
   error?: { message?: string };
 }
 
@@ -243,6 +244,7 @@ async function fetchRoutes(
           "routes.legs",
           "routes.legs.startLocation",
           "routes.legs.endLocation",
+          "geocodingResults",
         ].join(","),
       },
       body: JSON.stringify(body),
@@ -372,6 +374,11 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json({ error: "The route could not be found right now. Please try again." }, { status: 502 });
+    }
+
+    const found = data.geocodingResults;
+    for (const [place, types] of [[origin, found?.origin?.type], [destination, found?.destination?.type]] as const) {
+      if (isTooBig(types)) return NextResponse.json({ error: askForSmaller(place) }, { status: 400 });
     }
 
     const routes = data.routes ?? [];
