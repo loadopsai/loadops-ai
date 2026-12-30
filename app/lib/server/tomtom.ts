@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { stateCode, typedState } from "@/app/lib/places";
 import { vehicleFor, type Vehicle } from "@/app/lib/mapService";
 import { encodePolyline, milesAtPoints, thin, type Point } from "./alongRoute";
 
@@ -55,32 +56,40 @@ export async function askTomTom(path: string, params: Record<string, string> | U
   }
 }
 
-export interface FoundPlace { at: Point; name: string; tooBig: boolean }
+export interface FoundPlace { at: Point; name: string; tooBig: boolean; wrongState: boolean }
 
 export async function findPlace(text: string, key: string): Promise<FoundPlace | null> {
   const { results } = await askTomTom(`/search/2/geocode/${encodeURIComponent(text.trim())}.json`, { countrySet: "US,CA", limit: "1" }, key);
   const found = results?.[0];
   if (!found?.position) return null;
+  const asked = typedState(text), got = stateCode(found.address?.countrySubdivision) ?? stateCode(found.address?.countrySubdivisionName);
   return {
     at: [found.position.lat, found.position.lon],
     name: found.address?.freeformAddress ?? text,
     tooBig: ["Country", "CountrySubdivision"].includes(found.entityType),
+    wrongState: asked !== null && got !== null && asked !== got,
   };
 }
 
-interface TomTomRoute { summary?: { lengthInMeters: number; travelTimeInSeconds: number }; legs?: { points: { latitude: number; longitude: number }[] }[] }
+interface TomTomRoute { sections?: { startPointIndex: number; endPointIndex: number; sectionType: string }[]; summary?: { lengthInMeters: number; travelTimeInSeconds: number }; legs?: { points: { latitude: number; longitude: number }[] }[] }
 
 export async function findRoute(stops: Point[], truckType: string | undefined, avoid: string[], key: string) {
-  const query = new URLSearchParams({ traffic: "true", routeType: "fastest", ...SIZES[vehicleFor(truckType)] });
+  const query = new URLSearchParams({ traffic: "true", routeType: "fastest", sectionType: "toll", ...SIZES[vehicleFor(truckType)] });
   for (const kind of avoid) query.append("avoid", kind);
-  const { routes }: { routes?: TomTomRoute[] } = await askTomTom(
-    `/routing/1/calculateRoute/${stops.map((at) => at.join(",")).join(":")}/json`,
-    query, key);
-  const { summary, legs = [] } = routes?.[0] ?? {};
+  const path = `/routing/1/calculateRoute/${stops.map((at) => at.join(",")).join(":")}/json`;
+  const { routes }: { routes?: TomTomRoute[] } = await askTomTom(path, query, key).catch((error) => {
+    // A route without toll details is better than no route.
+    if (!(error instanceof TomTomError && error.status === 400 && /section/i.test(error.message))) throw error;
+    query.delete("sectionType");
+    return askTomTom(path, query, key);
+  });
+  const { summary, legs = [], sections = [] } = routes?.[0] ?? {};
   if (!summary) return null;
   const points = legs.flatMap((leg) => leg.points.map(({ latitude, longitude }): Point => [latitude, longitude]));
   const miles = milesAtPoints(points);
+  const tollMiles = !query.has("sectionType") ? undefined : sections.filter((x) => /toll/i.test(x.sectionType)).reduce((sum, x) => sum + (miles[x.endPointIndex] ?? 0) - (miles[x.startPointIndex] ?? 0), 0);
   return {
+    tollMiles,
     meters: summary.lengthInMeters,
     seconds: summary.travelTimeInSeconds,
     polyline: encodePolyline(thin(points, miles, miles[miles.length - 1] / LINE_POINTS)),

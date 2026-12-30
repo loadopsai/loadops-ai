@@ -56,6 +56,8 @@ interface RouteResult {
   vehicle:            "truck" | "car";
   /** The pickup and delivery as the map service read them. */
   places?:            string[];
+  /** Miles on toll roads. Missing when the service did not say. */
+  tollMiles?:         number;
   /** Lets the browser load our TomTom map. */
   mapPass?:           string;
   summary:            RouteSummary;
@@ -293,6 +295,7 @@ interface FoundRoute {
   end?: GoogleLatLng;
   vehicle: "truck" | "car";
   places?: string[];
+  tollMiles?: number;
   mapPass?: string;
   alternatives?: AlternativeRoute[];
 }
@@ -343,6 +346,7 @@ async function askTomTomForRoute({ origin, destination, truck, waypoints, avoidT
     const found = await Promise.all(typed.map((place) => findPlace(place, apiKey)));
     const places = found.map((place, i) => {
       if (!place) throw new HttpError(400, `We could not find "${typed[i].trim()}". Check the city and state.`);
+      if (place.wrongState) throw new HttpError(400, `We could not find "${typed[i].trim()}". The closest match is ${place.name}. Check the city and state.`);
       if (place.tooBig) throw new HttpError(400, askForSmaller(typed[i]));
       return place;
     });
@@ -454,6 +458,7 @@ export async function POST(req: NextRequest) {
       polyline: found.polyline,
       vehicle: found.vehicle,
       places: found.places,
+      tollMiles: found.tollMiles,
       mapPass: found.mapPass,
 
       summary: {

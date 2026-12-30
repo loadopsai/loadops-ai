@@ -14,13 +14,20 @@ const BREAK_HOURS = 0.5;
 
 // Map times can be for a car. Trucks average less once hills, limits and slow roads count.
 const TRUCK_MPH = 50;
+// A large chain is worth stopping a little early for.
+const CHAIN_WITHIN_HOURS = 2.5;
 // Stopping an hour early leaves room for traffic.
 const NIGHT_WINDOW = { from: 6, to: 10 };
 const BREAK_WINDOW = { from: 3, to: 7.5 };
 const THIN_PROFIT = 0.15;
 
-export const TRUCK_STOP = /truck\s?stop|travel\s?(stop|center|centre|plaza)|truck\s?plaza|\bpilot\b|flying j|\blove'?s\b|\bpetro\b|\bone\s?9\b|\bTA\b/i;
+const TRUCK_STOP = /truck\s?(stop|plaza|station|center)|travel\s?(stop|center|centre|plaza)|\bpilot\b|flying j|\blove'?s\b|\bpetro\b(?![\s-]?(mart|canada))|\bone\s?9\b|\bTA\b|road ranger|roady'?s|sapp bro|\bambest\b/i;
+// The large chains, which usually have the most truck parking.
+const BIG_CHAIN = /\bpilot\b|flying j|\blove'?s\b|petro stopping|travelcenters of america|\bTA\b|road ranger|sapp bro/i;
+// They do not let semis in.
 const NO_BIG_TRUCKS = /buc-?ee/i;
+/** Goes by the name, because map services also list ordinary fuel stations as truck stops. */
+export const isTruckStop = (name: string) => TRUCK_STOP.test(name) && !NO_BIG_TRUCKS.test(name);
 
 export interface PlannedStop {
   /** The place, or the last good mile to stop when no place was found. */
@@ -28,6 +35,7 @@ export interface PlannedStop {
   hoursIn: number;
   place: Stop | null;
   hasFuel: boolean;
+  isRestArea: boolean;
   /** The mile where the legal limit is reached. */
   limitMile: number;
 }
@@ -39,35 +47,42 @@ export interface TripPlan {
   breakStop: PlannedStop | null;
   nights: PlannedStop[];
   fuelStop: Stop | null;
-  leave: { startHour: number; nightHour: number | null; arriveHour: number; arriveDay: number };
+  /** Clock times are local: the start at pickup, the arrival at delivery. */
+  leave: { hours: number; startHour: number; nightHour: number | null; arriveHour: number; arriveDay: number };
 }
 
 function pickStop(stops: Stops, position: number, mph: number, window: { from: number; to: number }, limitHours: number): PlannedStop {
-  const near = (list: Stop[] | null | undefined) => (list ?? []).filter((s) =>
-    s.mile > position + window.from * mph && s.mile <= position + window.to * mph && !NO_BIG_TRUCKS.test(s.name));
-  const truckStop = near(stops.fuelStops).filter((s) => TRUCK_STOP.test(s.name)).at(-1);
+  const near = (list: Stop[] | null | undefined) => (list ?? []).filter((s) => s.mile > position + window.from * mph && s.mile <= position + window.to * mph);
+  const truckStops = near(stops.fuelStops).filter((s) => isTruckStop(s.name));
+  const last = truckStops.at(-1);
+  const chain = truckStops.filter((s) => BIG_CHAIN.test(s.name) && s.mile >= last!.mile - CHAIN_WITHIN_HOURS * mph).at(-1);
+  const truckStop = chain ?? last;
   const place = truckStop ?? near(stops.restStops).at(-1) ?? null;
   const mile = place?.mile ?? Math.round(position + window.to * mph);
-  return { mile, hoursIn: (mile - position) / mph, place, hasFuel: Boolean(truckStop), limitMile: Math.floor(position + limitHours * mph) };
+  return { mile, hoursIn: (mile - position) / mph, place, hasFuel: Boolean(truckStop), isRestArea: Boolean(place) && !truckStop, limitMile: Math.floor(position + limitHours * mph) };
 }
 
 /** Picks a start time that avoids city rush hours, a late search for parking, and arriving at night. */
-function pickStart(hoursToNight: number | null, hoursToArrive: number): TripPlan["leave"] {
+function pickStart(hoursToNight: number | null, hoursToArrive: number, zoneShift: number): TripPlan["leave"] {
   const options = Array.from({ length: 11 }, (_, i) => i + 4).map((startHour) => {
     const nightHour = hoursToNight == null ? null : startHour + hoursToNight;
-    const arriveHour = (startHour + hoursToArrive) % 24;
+    const arrival = startHour + hoursToArrive + zoneShift;
+    const arriveHour = arrival % 24;
     const cost =
       (startHour === 5 || startHour === 6 ? 0 : startHour <= 10 ? 1 : 2) +
       (arriveHour >= 9 && arriveHour <= 16 ? 0 : arriveHour >= 7 && arriveHour <= 17 ? 2 : 4) +
       (nightHour == null || nightHour <= 18 ? 0 : nightHour <= 20 ? 2 : 4);
-    return { startHour, nightHour, arriveHour, arriveDay: Math.floor((startHour + hoursToArrive) / 24), cost };
+    return { startHour, nightHour, arriveHour, arriveDay: Math.floor(arrival / 24), cost };
   });
   const { startHour, nightHour, arriveHour, arriveDay } = options.reduce((best, x) => (x.cost < best.cost ? x : best));
-  return { startHour, nightHour, arriveHour, arriveDay };
+  return { hours: hoursToArrive, startHour, nightHour, arriveHour, arriveDay };
 }
 
-/** `emptyMiles` are driven before pickup, so they use up part of the first day. */
-export function planTrip(route: { distanceMiles: number; driveHours: number }, emptyMiles: number, stops: Stops): TripPlan {
+/**
+ * `emptyMiles` are driven before pickup, so they use up part of the first day. `zoneShift` is
+ * how many hours the clocks at delivery are ahead of pickup, such as -3 from New York to Los Angeles.
+ */
+export function planTrip(route: { distanceMiles: number; driveHours: number }, emptyMiles: number, stops: Stops, zoneShift = 0): TripPlan {
   const carMph = route.driveHours > 0 ? route.distanceMiles / route.driveHours : TRUCK_MPH;
   const mph = Math.min(TRUCK_MPH, carMph);
   const nights: PlannedStop[] = [];
@@ -95,8 +110,15 @@ export function planTrip(route: { distanceMiles: number; driveHours: number }, e
     breakStop: firstBreak,
     nights,
     fuelStop: planned?.place ?? null,
-    leave: pickStart(nights.length ? nights[0].hoursIn + (firstBreak ? BREAK_HOURS : 0) : null, driveHours + breaks * BREAK_HOURS + nights.length * NIGHT_HOURS),
+    leave: pickStart(nights.length ? nights[0].hoursIn + (firstBreak ? BREAK_HOURS : 0) : null, driveHours + breaks * BREAK_HOURS + nights.length * NIGHT_HOURS, zoneShift),
   };
+}
+
+/** The stops worth listing: some spread over the trip, and every one the plan names. */
+export function stopsToList(stops: Stops, { nights, breakStop }: TripPlan): Stops {
+  const named = [...nights, breakStop].map((s) => s?.place);
+  const list = (all: Stop[] | null | undefined) => all?.filter((s) => s.main !== false || named.includes(s)) ?? all;
+  return { ...stops, fuelStops: list(stops.fuelStops), restStops: list(stops.restStops) };
 }
 
 /** A short trip has no night or break to place, so it needs no stops until they are asked for. */
@@ -126,10 +148,13 @@ export const lookBy = (mile: number) => (mile > 0 ? `before mile ${num(mile)}` :
 const placeText = (stop: PlannedStop) => (stop.place ? `${stop.place.name}, ${mileText(stop.mile)}` : `a truck stop ${lookBy(stop.mile)}`);
 
 /** Whether the load is worth it, from what it pays and what it costs. */
-export function loadVerdict(rate: number, trip: TripProfit): string {
+export function loadVerdict(rate: number, trip: TripProfit, tollMiles?: number): string {
   const { profit, totalCost, tolls } = trip;
   if (profit <= 0) return `Do not take this load at ${usd(rate)}. It costs you about ${usd(totalCost)} to run. Ask for more than that, or pass.`;
-  const checkTolls = tolls ? "" : " You entered no tolls, so check those first.";
+  const checkTolls = tolls ? ""
+    : tollMiles === undefined ? " You entered no tolls, so check those first."
+    : tollMiles > 0 ? ` This route has ${tollMiles >= 1.5 ? `about ${num(Math.round(tollMiles))} miles of toll road` : "a toll road or bridge"} and you entered no tolls, so add them first.`
+    : " We found no toll roads on this route.";
   if (profit < rate * THIN_PROFIT) return `Ask for more before you take this load. You would keep only about ${usd(profit)} of ${usd(rate)}.${checkTolls}`;
   return `The numbers work for this load. You keep about ${usd(profit)}. If the broker asks for a lower price, ${usd(totalCost)} only covers your costs.${checkTolls}`;
 }

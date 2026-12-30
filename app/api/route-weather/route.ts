@@ -27,6 +27,7 @@ interface WeatherPoint {
   windMph: number | null;
   alert: string | null;
   days: ForecastDay[];
+  utcHours?: number;
 }
 
 interface ForecastDay { date: string; condition: string; icy: boolean; highF: number; lowF: number; gustMph: number | null }
@@ -44,6 +45,7 @@ interface OpenMeteoGeoResponse {
 }
 
 interface OpenMeteoForecastResponse {
+  utc_offset_seconds?: number;
   current?: {
     temperature_2m?: number;
     relative_humidity_2m?: number;
@@ -240,10 +242,9 @@ async function geocodeLocation(rawLocation: string): Promise<GeocodeResult> {
 
     if (wantedStateName) {
       const found = results.find((r) => r.admin1?.toLowerCase() === wantedStateName);
-      if (found) match = found;
-      // If no result's admin1 matches, we deliberately fall back to
-      // results[0] rather than throwing 404 — better to show weather for
-      // the most likely city than fail outright over a state mismatch.
+      // Weather for a city of the same name in another state would mislead the driver.
+      if (!found) throw new HttpError(404, `Location not found: "${rawLocation}"`);
+      match = found;
     }
   }
 
@@ -291,12 +292,19 @@ async function fetchCurrentWeather(coords: GeocodeResult): Promise<WeatherPoint>
     // endpoint had).
     alert: null,
     days: readDays(data.daily),
+    utcHours: data.utc_offset_seconds === undefined ? undefined : data.utc_offset_seconds / 3600,
   };
 }
 
-async function resolveLegWeather(rawLocation: string, leg: LocationLeg): Promise<WeatherPoint> {
+/** The spot the route starts or ends at, so the weather is for the same city. */
+function readSpot(spot: unknown, label: string): GeocodeResult | null {
+  const { lat, lon } = (spot ?? {}) as { lat?: unknown; lon?: unknown };
+  return typeof lat === "number" && typeof lon === "number" && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { label, lat, lon } : null;
+}
+
+async function resolveLegWeather(rawLocation: string, leg: LocationLeg, spot: unknown): Promise<WeatherPoint> {
   try {
-    const coords = await geocodeLocation(rawLocation);
+    const coords = readSpot(spot, rawLocation) ?? await geocodeLocation(rawLocation);
     const result = await fetchCurrentWeather(coords);
     log("route_weather.success", { leg, location: result.location });
     return result;
@@ -328,8 +336,8 @@ export async function POST(req: Request) {
     }
 
     const [pickupResult, deliveryResult] = await Promise.allSettled([
-      resolveLegWeather(pickup, "pickup"),
-      resolveLegWeather(delivery, "delivery"),
+      resolveLegWeather(pickup, "pickup", body.from),
+      resolveLegWeather(delivery, "delivery", body.to),
     ]);
 
     const pickupOk = pickupResult.status === "fulfilled";

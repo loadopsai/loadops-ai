@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decodePolyline, encodePolyline, locateOnRoute, milesAtPoints, splitRoute, spreadOut, thin, type Point } from "@/app/lib/server/alongRoute";
 import { MAP_SERVICE } from "@/app/lib/mapService";
-import { TRUCK_STOP } from "@/app/route-planner/tripPlan";
+import { isTruckStop } from "@/app/route-planner/tripPlan";
 import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 import { takeMapCalls } from "@/app/lib/server/googleCalls";
 import { askTomTom } from "@/app/lib/server/tomtom";
@@ -35,6 +35,10 @@ const SEARCHES = {
 const TOMTOM_MILES_PER_SEARCH = 300;
 const TOMTOM_POINTS_PER_SEARCH = 200;
 const TOMTOM_MAX_DETOUR_SECONDS = 600;
+/** A rest area on the other side of the highway takes longer to reach than one on yours. */
+const REST_AREA_DETOUR_SECONDS = 300;
+/** Sent for choosing where to stop. The page lists only the main ones. */
+const MOST_STOPS = 60;
 const TOMTOM_GROUPS = { truckStops: "7358", restAreas: "7395", fuel: "7311", food: "7315" };
 /** With fewer truck stops than this, normal fuel stations are listed too. */
 const FEW_TRUCK_STOPS = 3;
@@ -49,7 +53,7 @@ async function tomTomPlaces(points: Point[], miles: number[], group: keyof typeo
     const partMiles = milesAtPoints(part);
     const line = thin(part, partMiles, partMiles[partMiles.length - 1] / TOMTOM_POINTS_PER_SEARCH);
     return askTomTom("/search/2/searchAlongRoute/.json", {
-      categorySet: TOMTOM_GROUPS[group], limit: "20", maxDetourTime: String(TOMTOM_MAX_DETOUR_SECONDS), spreadingMode: "plan",
+      categorySet: TOMTOM_GROUPS[group], limit: "20", maxDetourTime: String(group === "restAreas" ? REST_AREA_DETOUR_SECONDS : TOMTOM_MAX_DETOUR_SECONDS), spreadingMode: "plan",
     }, apiKey, { route: { points: line.map(([lat, lon]) => ({ lat, lon })) } });
   }));
   return pages.flatMap(({ results = [] }) => results).flatMap(({ poi, address, position }) =>
@@ -107,11 +111,14 @@ export async function POST(req: NextRequest) {
   const inOrder = (places: Found[], truckStopsFirst: boolean) => {
     const located = places.flatMap((place) => {
       const { mile, milesOff } = locateOnRoute(place.at, points, miles);
-      return milesOff > MAX_MILES_OFF_ROUTE ? [] : [{ ...place, mile, milesOff: milesOff + (truckStopsFirst && !TRUCK_STOP.test(place.name) ? MAX_MILES_OFF_ROUTE : 0) }];
+      return milesOff > MAX_MILES_OFF_ROUTE ? [] : [{ ...place, mile, milesOff: milesOff + (truckStopsFirst && !isTruckStop(place.name) ? MAX_MILES_OFF_ROUTE : 0) }];
     });
-    return spreadOut(located, lineMiles, stopsToShow).map(({ name, address, mapUrl, at, mile }) => ({
-      name, address, mapUrl, lat: at[0], lon: at[1],
-      mile: Math.round((mile / lineMiles) * distanceMiles),
+    const main = spreadOut(located, lineMiles, stopsToShow);
+    const others = located.filter((place) => !main.includes(place) && (!truckStopsFirst || isTruckStop(place.name))).slice(0, MOST_STOPS);
+    return [...main, ...(kind === "stops" ? others : [])].sort((a, b) => a.mile - b.mile).map((place) => ({
+      name: place.name, address: place.address, mapUrl: place.mapUrl, lat: place.at[0], lon: place.at[1],
+      mile: Math.round((place.mile / lineMiles) * distanceMiles),
+      main: main.includes(place), truckStop: truckStopsFirst && isTruckStop(place.name),
     }));
   };
   // One kind of stop can fail without losing the others. null means "could not check".
@@ -128,7 +135,7 @@ export async function POST(req: NextRequest) {
       if (found.length >= FEW_TRUCK_STOPS) return found;
       return [...found, ...await find("fuel").catch((err) => { console.error("Fuel search failed:", err); return []; })];
     };
-    const [fuelStops, restStops] = await Promise.all([optional(truckStops(), true), optional(find("restAreas"))]);
+    const [fuelStops, restStops] = await Promise.all([optional(truckStops(), true), optional(find("restAreas").then((places) => places.filter((place) => !isTruckStop(place.name))))]);
     return NextResponse.json({ fuelStops, restStops });
   }
 

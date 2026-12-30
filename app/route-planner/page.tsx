@@ -23,7 +23,7 @@ import SaveLoad from "./SaveLoad";
 import WeeklyReport from "./WeeklyReport";
 import DriverMessage, { driverText } from "./DriverMessage";
 import TruckCompare from "./TruckCompare";
-import { clock, drivingText, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planTrip, roadStep, tripForecast, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
+import { clock, drivingText, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planTrip, roadStep, stopsToList, tripForecast, weatherWarning, type PlannedStop, type TripPlan } from "./tripPlan";
 import TripMap from "./TripMap";
 import TruckForm from "./TruckForm";
 
@@ -84,6 +84,8 @@ const findStops = (kind: StopKind, tripId: string | null, route: RouteInfo, sign
       return kind === "food" ? { foodStops: null } : { fuelStops: null, restStops: null };
     });
 
+/** How many hours the clocks at delivery are ahead of pickup. */
+const zoneShift = (weather: Weather | null) => (weather?.delivery?.utcHours ?? 0) - (weather?.pickup?.utcHours ?? weather?.delivery?.utcHours ?? 0);
 const milesFromKm = (km: number) => Math.round(km * 0.621371);
 
 function forecastLines(trip: { pickup: string; delivery: string }, weather: Weather | null, arriveDay: number) {
@@ -97,7 +99,7 @@ function forecastLines(trip: { pickup: string; delivery: string }, weather: Weat
 function pointsFor(trip: Result["trip"], weather: Weather | null, { leave }: TripPlan) {
   const { pickup, delivery } = tripForecast(weather?.pickup?.days, weather?.delivery?.days, leave.arriveDay);
   const days = [{ place: trip.pickup, forecast: pickup }, { place: trip.delivery, forecast: delivery }];
-  return loadPoints(trip.equipment, toNumber(trip.weight), days, leave.arriveDay * 24 + leave.arriveHour - leave.startHour);
+  return loadPoints(trip.equipment, toNumber(trip.weight), days, leave.hours);
 }
 
 export default function RoutePlannerPage() {
@@ -231,7 +233,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
     const plannedAt = Date.now();
     const { origin } = route;
     const [weather, stops, traffic] = await Promise.all([
-      optional(callPlanner<Weather>("/api/route-weather", { pickup, delivery }, signal)),
+      optional(callPlanner<Weather>("/api/route-weather", { pickup, delivery, from: route.origin, to: route.destination }, signal)),
       needsStops(planTrip(route, toNumber(planned.emptyMiles), {})) ? findStops("stops", tripId, route, signal) : {},
       origin?.lat != null && origin?.lon != null ? optional(callPlanner<Traffic>("/api/route-traffic", { tripId, lat: origin.lat, lon: origin.lon }, signal)) : null,
     ]);
@@ -240,7 +242,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
   };
 
   const writeAdvice = async ({ trip, live, tripId }: Result, signal: AbortSignal) => {
-    const points = pointsFor(trip, live.weather, planTrip(live.route, toNumber(trip.emptyMiles), live.stops));
+    const points = pointsFor(trip, live.weather, planTrip(live.route, toNumber(trip.emptyMiles), live.stops, zoneShift(live.weather)));
     if (!points.length) return;
     setAdvice("loading");
     try {
@@ -351,7 +353,12 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
     rate: toNumber(inputs.rate), loadedMiles: route.distanceMiles, emptyMiles: toNumber(inputs.emptyMiles),
     tolls: toNumber(inputs.tolls), mpg: toNumber(truck.mpg), fuelPrice: toNumber(garage.fuelPrice), otherPerMile: toNumber(truck.otherPerMile),
   });
-  const plan = planTrip(route, toNumber(inputs.emptyMiles), stops);
+  const plan = planTrip(route, toNumber(inputs.emptyMiles), stops, zoneShift(weather));
+  const listed = stopsToList(stops, plan);
+  const misread = [trip.pickup, trip.delivery].flatMap((typed, i) => {
+    const found = route.places?.[i ? route.places.length - 1 : 0];
+    return found && !found.toLowerCase().includes(typed.split(",")[0].trim().toLowerCase()) ? [`We read "${typed.trim()}" as ${found}.`] : [];
+  });
   const points = pointsFor(trip, weather, plan);
 
   const listsStops = tab === STOPS_TAB || (tab === DRIVER_TAB && hasFleet);
@@ -376,9 +383,10 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
       <div className="rp-body" id="trip-panel" role="tabpanel">
         {tab === 0 && (
           <>
+            {misread.length > 0 && <Info icon={<LuMapPin />} title="Check your places" tone="amber">{misread.join(" ")} If that is wrong, add the city, state or ZIP code and plan again.</Info>}
             <div className="metrics">
               <Metric icon={<LuRuler />} value={`${route.distanceMiles.toLocaleString("en-US")} mi`} label="Loaded miles" />
-              <Metric icon={<LuClock />} value={drivingText(plan)} label="Driving to plan for" />
+              <Metric icon={<LuClock />} value={drivingText(plan)} label="Estimated drive time" />
               <Metric icon={<LuFuel />} value={profit ? usd(profit.fuel) : "–"} label="Fuel cost" />
               <Metric icon={<LuMilestone />} value={usd(toNumber(inputs.tolls))} label="Tolls you entered" />
               <Metric icon={<LuBanknote />} value={profit ? usdPerMile(toNumber(inputs.rate) / profit.totalMiles) : "–"} label="Load pays per mile" />
@@ -388,7 +396,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
             {profit && <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />}
             <div className="advice">
               <small><LuCircleCheck aria-hidden="true" />Best recommendation</small>
-              <p className="best">{profit && loadVerdict(toNumber(inputs.rate), profit)} {(!profit || profit.profit > 0) && roadStep(plan)}</p>
+              <p className="best">{profit && loadVerdict(toNumber(inputs.rate), profit, route.tollMiles)} {(!profit || profit.profit > 0) && roadStep(plan)}</p>
               {points.length > 0 && (
                 <>
                   <small><LuSparkles aria-hidden="true" />{advice ? "AI advice for your truck and load" : "For your truck and load"}</small>
@@ -400,7 +408,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
             {profit && <MoneyAdvice trip={trip} miles={route.distanceMiles} profit={profit} mpg={toNumber(truck.mpg)} fuelPrice={toNumber(garage.fuelPrice)} otherPerMile={toNumber(truck.otherPerMile)} fuelStop={plan.fuelStop} />}
           </>
         )}
-        {tab === MAP_TAB && TOMTOM && <TripMap route={route} stops={stops} pickup={trip.pickup} delivery={trip.delivery} />}
+        {tab === MAP_TAB && TOMTOM && <TripMap route={route} stops={listed} pickup={trip.pickup} delivery={trip.delivery} />}
         {tab === MAP_TAB && !TOMTOM && <iframe className="map" title={`Map from ${trip.pickup} to ${trip.delivery}`} src={routeMapUrl(trip.pickup, trip.delivery)} referrerPolicy="strict-origin-when-cross-origin" />}
         {tab === 2 && (profit ? (
           <>
@@ -414,17 +422,17 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
         ) : <p>Enter your miles per gallon to see the profit.</p>)}
         {tab === 3 && (
           <>
-            <p className="stops-note">Stops in the order you reach them. {TOMTOM ? "You can also see them on the Map tab. Some are normal fuel stations, so check that your truck fits and can park before you count on one." : "Tap a name to open it in Google Maps, and check that your truck can park there."}</p>
-            <StopsCard icon={<LuFuel />} title="Fuel and truck stops" stops={stops.fuelStops} />
-            <StopsCard icon={<LuBedDouble />} title="Rest areas" stops={stops.restStops} />
+            <p className="stops-note">Stops in the order you reach them. {TOMTOM ? "You can also see them on the Map tab. Check that your truck fits and can park, and that a rest area is on your side of the road." : "Tap a name to open it in Google Maps, and check that your truck can park there."}</p>
+            <StopsCard icon={<LuFuel />} title="Fuel and truck stops" fuel stops={listed.fuelStops} />
+            <StopsCard icon={<LuBedDouble />} title="Rest areas" stops={listed.restStops} />
             <StopsCard icon={<LuUtensils />} title={TOMTOM ? "Places to eat" : "Places to eat, rated 4 stars or more"} stops={stops.foodStops} />
           </>
         )}
         {tab === 4 && (
           <>
             <div className="two">
-              <WeatherCard title="Pickup" place={trip.pickup} point={weather?.pickup} />
-              <WeatherCard title="Delivery" place={trip.delivery} point={weather?.delivery} />
+              <WeatherCard title="Pickup now" place={trip.pickup} point={weather?.pickup} />
+              <WeatherCard title="Delivery now" place={trip.delivery} point={weather?.delivery} />
             </div>
             <Info icon={<LuTrafficCone />} title="Traffic at pickup now" tone={traffic?.roadClosure ? "red" : "amber"}>
               {!traffic ? "Not available right now." : traffic.roadClosure ? "The road is closed. Check another way in." : `${milesFromKm(traffic.currentSpeed)} mph. It is ${milesFromKm(traffic.freeFlowSpeed)} mph when the road is clear.`}
@@ -433,8 +441,8 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
         )}
         {tab === 5 && <TruckCompare garage={garage} pickedId={truck.id} hasFleet={hasFleet} onPick={onPickTruck}
           load={{ rate: toNumber(inputs.rate), loadedMiles: route.distanceMiles, emptyMiles: inputs.emptyMiles, tolls: toNumber(inputs.tolls) }} />}
-        {tab === 6 && <DriverMessage hasFleet={hasFleet} loading={wantsStops || wantsFood} text={driverText({ ...trip, equipment: truck.type }, truck.name, result.live, plan)} />}
-        <p className="fine">All figures are estimates. This is not a truck GPS, so check height, weight and road limits before you drive.{TOMTOM && " Route, map and stops © TomTom."}</p>
+        {tab === 6 && <DriverMessage hasFleet={hasFleet} loading={wantsStops || wantsFood} text={driverText({ ...trip, equipment: truck.type }, truck.name, { ...result.live, stops: listed }, plan)} />}
+        <p className="fine">All figures are estimates. This is not a truck GPS, so check height, weight and road limits before you drive.</p>
       </div>
     </>
   );
@@ -458,23 +466,19 @@ function TripAdvice({ trip, route, plan, weather }: { trip: { pickup: string; de
     <>
       <Info icon={<LuClock />} title="When to leave">
         Start around {clock(leave.startHour)}. {leave.nightHour != null && `You would stop for the ${nights.length > 1 ? "first " : ""}night about ${clock(leave.nightHour)}${leave.nightHour <= 18 ? ", before truck parking gets busy" : ""}. `}
-        You would deliver about {clock(leave.arriveHour)} {day}. Add time for loading, fuel and traffic, and check this against your appointments.
-      </Info>
-      <Info icon={<LuTruck />} title="How we count your driving time">
-        Plan for about {drivingText(plan)} of driving, with your empty miles. That is about {Math.round(mph)} mph on average.
-        {slowerThanMap && ` With no delays, the loaded miles alone could take ${route.driveHoursFormatted}. We plan slower on purpose, because hills, slow roads and traffic add time.`}
+        You would deliver about {clock(leave.arriveHour)} {day}, local time. Add time for loading, fuel and traffic, and check this against your appointments.
       </Info>
       {nights.length > 0 && (
         <Info icon={<LuBedDouble />} title={nights.length > 1 ? "Where to stop each night" : "Where to stop overnight"} tone="amber">
           {nights.map((night, i) => <span key={night.mile} className="night">{nights.length > 1 && `Night ${i + 1}: `}<StopPick stop={night} />.</span>)}
-          The 11-hour driving limit comes at about {mileText(nights[0].limitMile)}{nights.length > 1 && " on the first day"}. We cannot see free parking, so call ahead.
+          The 11-hour driving limit comes at about {mileText(nights[0].limitMile)}{nights.length > 1 && " on the first day"}. We cannot see free parking, so {nights.some((n) => n.isRestArea) ? "have a second place ready. Some states limit how long you can stay at a rest area" : "call ahead"}.
         </Info>
       )}
       <Info icon={<LuCoffee />} title="Breaks" tone="amber">
         {breakStop
-          ? <>You need a 30-minute break before 8 hours of driving are up. A good place: <StopPick stop={breakStop} />.</>
+          ? <>You need a 30-minute break before 8 hours of driving are up. {breakStop.place && "A good place: "}<StopPick stop={breakStop} />.</>
           : `${nights.length ? "Your first day" : "This trip"} is under 8 hours of driving, so the 30-minute break rule does not apply${nights.length ? " that day" : ""}. Rest when you are tired.`}
-        {" "}This is for one rested driver.
+        {" "}This is for one rested driver, at about {Math.round(mph)} mph on average: {drivingText(plan)} of driving in all, counting any empty miles.{slowerThanMap && ` With no delays the map says ${route.driveHoursFormatted}, but hills, slow roads and traffic add time.`}
         {trip.equipment === "Sprinter/Cargo Van" && " These limits may not apply to a small van, but they are a safe guide."}
       </Info>
       {forecast.text && <Info icon={<LuCloudSun />} title="Weather if you leave tomorrow" tone={forecast.warning ? "red" : ""}>{forecast.text} {forecast.warning}</Info>}
@@ -529,7 +533,7 @@ function WeatherCard({ title, place, point }: { title: string; place: string; po
   );
 }
 
-function StopsCard({ icon, title, stops }: { icon: React.ReactNode; title: string; stops?: Stop[] | null }) {
+function StopsCard({ icon, title, stops, fuel }: { icon: React.ReactNode; title: string; stops?: Stop[] | null; fuel?: boolean }) {
   return (
     <section className="stop-card">
       <h3>{icon}{title}</h3>
@@ -537,7 +541,7 @@ function StopsCard({ icon, title, stops }: { icon: React.ReactNode; title: strin
         <ul>{stops.map((s) => (
           <li key={s.mapUrl || `${s.name} ${s.mile}`}>
             <span>Mile {s.mile.toLocaleString("en-US")}</span>
-            <div>{s.mapUrl ? <a href={s.mapUrl} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}<small>{s.address}</small></div>
+            <div>{s.mapUrl ? <a href={s.mapUrl} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}<small>{s.address}{s.truckStop === false && fuel && <> · <b>Fuel station, not a known truck stop</b></>}</small></div>
           </li>
         ))}</ul>
       ) : <p>{stops ? "None found close to this route." : stops === undefined ? "Looking along your route…" : "Not available right now."}</p>}

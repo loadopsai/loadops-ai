@@ -4,8 +4,11 @@ export interface RouteInfo {
   driveHours: number;
   driveHoursFormatted: string;
   origin?: { lat?: number; lon?: number };
+  destination?: { lat?: number; lon?: number };
   vehicle: "truck" | "car";
   places?: string[];
+  /** Miles on toll roads. Missing when the map service did not say. */
+  tollMiles?: number;
   mapPass?: string;
   compliance: { requiredBreaks: number; hosWarningMessage: string };
 }
@@ -17,12 +20,14 @@ export interface WeatherPoint {
   windMph: number | null;
   alert?: string | null;
   days?: Forecast[];
+  /** Hours from UTC, for places in other time zones. */
+  utcHours?: number;
 }
 /** One day's forecast. The first one is today. */
 export interface Forecast { date: string; condition: string; icy: boolean; highF: number; lowF: number; gustMph: number | null }
 
 export interface Weather { pickup: WeatherPoint | null; delivery: WeatherPoint | null }
-export interface Stop { name: string; address: string; mapUrl: string; mile: number; lat?: number; lon?: number }
+export interface Stop { name: string; address: string; mapUrl: string; mile: number; lat?: number; lon?: number; /** False when it is only used to choose where to stop. */ main?: boolean; truckStop?: boolean }
 /** Each kind is missing until it is needed, and null when it could not be checked. */
 export interface Stops { fuelStops?: Stop[] | null; restStops?: Stop[] | null; foodStops?: Stop[] | null }
 export interface Traffic { currentSpeed: number; freeFlowSpeed: number; roadClosure: boolean }

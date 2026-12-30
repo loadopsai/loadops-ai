@@ -7,7 +7,7 @@ import { decodePolyline } from "@/app/lib/server/alongRoute";
 import type { RouteInfo, Stop, Stops } from "./advice";
 import { mileText } from "./tripPlan";
 
-const BLUE = "#1a56db", GREEN = "#0b7a3b", AMBER = "#d97706", PURPLE = "#7c3aed", DARK = "#0f1520";
+const GREEN = "#0b7a3b", AMBER = "#d97706", PURPLE = "#7c3aed", DARK = "#0f1520", RED = "#d93025", EDGE = "#0f3fa8", ROAD = "#3b82f6";
 // The same line icons as the rest of the planner.
 const ICONS = {
   start: '<circle cx="12" cy="12" r="5" fill="currentColor"/>',
@@ -48,8 +48,8 @@ export default function TripMap({ route, stops, pickup, delivery }: { route: Rou
       map.attributionControl.setPrefix(false);
       // Each picture has twice the pixels it needs, so words and roads stay sharp.
       L.tileLayer(`/map-tile/{z}/{x}/{y}?pass=${encodeURIComponent(mapPass)}`, { maxZoom: 17, attribution: "© TomTom, © OpenStreetMap contributors" }).addTo(map);
-      L.polyline(line, { color: "#fff", weight: 10, opacity: 0.95 }).addTo(map);
-      const road = L.polyline(line, { color: BLUE, weight: 6 }).addTo(map);
+      L.polyline(line, { color: EDGE, weight: 9 }).addTo(map);
+      const road = L.polyline(line, { color: ROAD, weight: 6 }).addTo(map);
       const pin = (at: [number, number], icon: keyof typeof ICONS, color: string, title: string, note: string) => {
         const big = icon === "start" || icon === "end";
         const size = big ? PIN.big : PIN.small;
@@ -63,7 +63,7 @@ export default function TripMap({ route, stops, pickup, delivery }: { route: Rou
       add(restStops, "rest", GREEN, "Rest area");
       add(fuelStops, "fuel", AMBER, "Fuel or truck stop");
       pin(line[0], "start", DARK, pickup, "Pickup");
-      pin(line[line.length - 1], "end", BLUE, delivery, "Delivery");
+      pin(line[line.length - 1], "end", RED, delivery, "Delivery");
       showAll.current = () => map?.fitBounds(road.getBounds(), FIT);
       showAll.current();
       // Stops are small dots on the whole trip, so the road stays easy to see. They grow when you zoom in.
@@ -82,7 +82,7 @@ export default function TripMap({ route, stops, pickup, delivery }: { route: Rou
         <button type="button" onClick={() => showAll.current?.()}>Show whole trip</button>
       </div>
       <ul className="map-key">
-        {([["start", DARK, "Pickup"], ["end", BLUE, "Delivery"], ["fuel", AMBER, "Fuel and truck stops"], ["rest", GREEN, "Rest areas"], ["food", PURPLE, "Places to eat"]] as const)
+        {([["start", DARK, "Pickup"], ["end", RED, "Delivery"], ["fuel", AMBER, "Fuel and truck stops"], ["rest", GREEN, "Rest areas"], ["food", PURPLE, "Places to eat"]] as const)
           .filter(([icon]) => icon !== "food" || foodStops?.length)
           .map(([icon, color, name]) => <li key={icon}><i style={{ background: color }} dangerouslySetInnerHTML={{ __html: svg(icon) }} />{name}</li>)}
       </ul>

@@ -49,7 +49,7 @@ export default function PricingPage() {
           <Points items={[
             { icon: <LuTruck />, title: "Up to 5 saved trucks", text: "Each truck keeps its own type, miles per gallon and cost per mile." },
             { icon: <LuScale />, title: "Compare trucks on each load", text: "Set how far each truck is from the pickup and see what each one keeps." },
-            { icon: <LuSend />, title: "Send the trip to your driver", text: "The route, stops and map in one message. It leaves out what the load pays." },
+            { icon: <LuSend />, title: "Send the trip to your driver", text: "The route and stops in one message. It leaves out what the load pays." },
           ]} />
         </div>
       </section>

@@ -22,6 +22,16 @@ export function onlyState(place: string): string | null {
   return code && !text.startsWith("new york") ? STATES[code] : null;
 }
 
+/** The state typed after a city: "TX" for "Dallas, TX", "Dallas TX 75201" and "Dallas, Texas". */
+export function typedState(place: string): string | null {
+  const text = place.toLowerCase().replace(/\b\d{5}(-\d{4})?\b/g, " ").replace(/[^a-z,]+/g, " ").trim().replace(/[ ,]+(usa|us|united states)$/, "").replace(/[ ,]+$/, "");
+  const afterComma = text.includes(",") ? CODES.get(text.split(",").pop()!.trim()) : undefined;
+  const lastWord = text.split(/[ ,]+/).pop()!;
+  return afterComma ?? (text !== lastWord && lastWord.length === 2 ? CODES.get(lastWord) : undefined) ?? null;
+}
+/** One short code for a state, however a map service writes it. */
+export const stateCode = (state: string | undefined) => CODES.get(state?.toLowerCase() ?? "") ?? null;
+
 export const askForCity = (state: string) => `${state} is a whole state. Add a city, so the miles and profit are right.`;
 
 const TOO_BIG = ["administrative_area_level_1", "country"];

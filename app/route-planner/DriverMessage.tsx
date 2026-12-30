@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { LuCheck, LuCopy, LuShare2 } from "react-icons/lu";
+import { MAP_SERVICE } from "@/app/lib/mapService";
 import type { LiveData, Stop } from "./advice";
 import FleetOnly from "./FleetOnly";
 import { drivingText, lookBy, mileText, type PlannedStop, type TripPlan } from "./tripPlan";
 
 interface TripForDriver { pickup: string; delivery: string; weight: string; equipment: string }
 
-const list = (title: string, stops: Stop[] | null | undefined) =>
-  stops?.length ? `\n${title}\n${stops.map((s) => `Mile ${s.mile}: ${s.name}, ${s.address}`).join("\n")}\n` : "";
+const list = (title: string, stops: Stop[] | null | undefined, kind?: "fuel") =>
+  stops?.length ? `\n${title}\n${stops.map((s) => `Mile ${s.mile}: ${s.name}, ${s.address}${kind === "fuel" && s.truckStop === false ? " (fuel station, check that you fit)" : ""}`).join("\n")}\n` : "";
 
 const planned = (label: string, stop: PlannedStop) =>
   stop.place ? `${label}: ${stop.place.name}, ${mileText(stop.mile)}` : `${label}: stop ${lookBy(stop.mile)}`;
@@ -18,13 +19,12 @@ const planned = (label: string, stop: PlannedStop) =>
 export function driverText(trip: TripForDriver, truckName: string, { route, stops }: LiveData, plan: TripPlan): string {
   const { nights, breakStop } = plan;
   const suggested = [breakStop && planned("30-minute break", breakStop), ...nights.map((n, i) => planned(nights.length > 1 ? `Night ${i + 1}` : "Overnight", n))].filter(Boolean).join("\n");
-  const map = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: trip.pickup, destination: trip.delivery, travelmode: "driving" })}`;
+  // Google does not allow links from another map service's route to its own map.
+  const map = MAP_SERVICE === "google" && `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", origin: trip.pickup, destination: trip.delivery, travelmode: "driving" })}`;
   return `${trip.pickup} to ${trip.delivery}
 ${[truckName, trip.equipment, trip.weight && `${Number(trip.weight).toLocaleString("en-US")} lbs`].filter(Boolean).join(", ")}
 ${route.distanceMiles.toLocaleString("en-US")} loaded miles. Plan for about ${drivingText(plan)} of driving, with empty miles.
-${suggested && `\nSUGGESTED STOPS (check parking first)\n${suggested}\n`}${list("FUEL AND TRUCK STOPS", stops.fuelStops)}${list("REST AREAS", stops.restStops)}${list("PLACES TO EAT", stops.foodStops)}
-Map (for a car, so it can show other roads): ${map}
-
+${suggested && `\nSUGGESTED STOPS (check parking first)\n${suggested}\n`}${list("FUEL AND TRUCK STOPS", stops.fuelStops, "fuel")}${list("REST AREAS", stops.restStops)}${list("PLACES TO EAT", stops.foodStops)}${map ? `\nMap (for a car, so it can show other roads): ${map}\n` : ""}
 Drive with your truck GPS, and check height, weight and road limits.`;
 }
 
@@ -32,7 +32,7 @@ export default function DriverMessage({ text, hasFleet, loading }: { text: strin
   const [note, setNote] = useState("");
 
   if (!hasFleet) {
-    return <FleetOnly title="Send this trip to your driver">Copy the route, stops and map as one message, without what the load pays.</FleetOnly>;
+    return <FleetOnly title="Send this trip to your driver">Copy the route and stops as one message, without what the load pays.</FleetOnly>;
   }
 
   if (loading) return <p className="stops-note">Looking for stops along the route…</p>;
