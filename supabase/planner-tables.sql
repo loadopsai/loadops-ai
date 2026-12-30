@@ -31,6 +31,20 @@ create policy "Own loads only" on public.saved_loads for all to authenticated
 revoke all on public.saved_loads from anon, authenticated;
 grant select, insert, update, delete on public.saved_loads to authenticated;
 
+-- One account cannot fill up the database. This is far more than anyone needs.
+create or replace function public.limit_saved_loads()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+  if (select count(*) from public.saved_loads l where l.user_id = new.user_id) >= 5000 then
+    raise exception 'You have saved 5,000 loads. Delete some old ones to save more.';
+  end if;
+  return new;
+end $$;
+revoke all on function public.limit_saved_loads() from public, anon, authenticated;
+drop trigger if exists limit_saved_loads on public.saved_loads;
+create trigger limit_saved_loads before insert on public.saved_loads
+  for each row execute function public.limit_saved_loads();
+
 -- 2. A count of planned trips, so the free trial and daily limits work.
 -- Only the website's server can read or change it.
 create table if not exists public.planned_trips (
@@ -75,9 +89,11 @@ begin
     return;
   end if;
 
-  if p_trial and (
-    select count(*) from public.planned_trips t where t.trial and not t.failed and t.created_at > now() - interval '1 day'
-  ) >= p_site_max then
+  -- Failed tries also call Google, so all trials together get a limit on those too.
+  if p_trial and exists (
+    select 1 from public.planned_trips t where t.trial and t.created_at > now() - interval '1 day'
+    having count(*) filter (where not t.failed) >= p_site_max or count(*) >= p_site_max * 5
+  ) then
     return query select null::uuid, p_max - planned, 'site';
     return;
   end if;

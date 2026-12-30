@@ -1,4 +1,11 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+
+/** Compares without giving away, by how long it takes, how much of a guess was right. */
+const same = (a: string, b: string) => {
+  const [x, y] = [a, b].map((text) => createHash("sha256").update(text).digest());
+  return timingSafeEqual(x, y);
+};
 
 /**
  * For jobs that only our own servers may start, such as sending email alerts.
@@ -7,6 +14,6 @@ import { NextResponse } from "next/server";
  */
 export function requireInternalSecret(req: Request): NextResponse | null {
   const secret = process.env.INTERNAL_API_SECRET;
-  if (secret && req.headers.get("authorization") === `Bearer ${secret}`) return null;
+  if (secret && same(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) return null;
   return NextResponse.json({ success: false, error: "Not allowed" }, { status: 403 });
 }

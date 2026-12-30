@@ -11,19 +11,15 @@ export async function POST(req: Request) {
   if (denied) return denied;
 
   try {
-    console.log("========== AI CHAT REQUEST ==========");
-
     const { message } = await req.json();
 
-    console.log("User Message:", message);
-    console.log("API Key Exists:", !!process.env.OPENAI_API_KEY);
-    console.log(
-      "API Key Starts With:",
-      process.env.OPENAI_API_KEY?.slice(0, 10)
-    );
+    if (typeof message !== "string" || !message.trim() || message.length > 2000) {
+      return Response.json({ reply: "Please write a message of up to 2,000 characters." }, { status: 400 });
+    }
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o-mini",
+      max_tokens: 500,
       messages: [
         {
           role: "system",
@@ -37,27 +33,11 @@ export async function POST(req: Request) {
       ],
     });
 
-    console.log("✅ OpenAI Response Received");
-
     return Response.json({
       reply: response.choices[0].message.content,
     });
-  } catch (error: any) {
-    console.error("========== OPENAI ERROR ==========");
-    console.error(error);
-
-    console.error("Status:", error?.status);
-    console.error("Code:", error?.code);
-    console.error("Type:", error?.type);
-    console.error("Message:", error?.message);
-
-    return Response.json(
-      {
-        reply: error?.message || "OpenAI failed",
-      },
-      {
-        status: error?.status || 500,
-      }
-    );
+  } catch (error) {
+    console.error("AI chat failed:", error);
+    return Response.json({ reply: "The assistant is not available right now. Please try again later." }, { status: 502 });
   }
 }

@@ -3,7 +3,6 @@ import "./globals.css";
 import "./site.css";
 import Header from "./component/header";
 import Footer from "./component/site/Footer";
-import GlobalCallProvider from "@/app/component/GlobalCallProvider";
 import Script from "next/script";
 import MetaPixelPageView from "./component/MetaPixelPageView";
 
@@ -45,13 +44,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 />
 
 <MetaPixelPageView />
-        <GlobalCallProvider>
         <Header />
 
         <main>{children}</main>
 
         <Footer />
-</GlobalCallProvider>
       </body>
     </html>
   );

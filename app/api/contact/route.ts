@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { NextResponse } from "next/server";
+import { takeContactMessage } from "@/app/lib/server/contactLimit";
 
 const SUPPORT_EMAIL = "support@loadopsai.co";
 const LIMITS = { name: 100, email: 200, message: 5000 };
@@ -18,6 +19,10 @@ export async function POST(req: Request) {
 
   if (!name || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "Please add your name, email and message." }, { status: 400 });
+  }
+
+  if (!(await takeContactMessage(req))) {
+    return NextResponse.json({ error: `Too many messages were sent today. Please email ${SUPPORT_EMAIL} instead.` }, { status: 429 });
   }
 
   try {
