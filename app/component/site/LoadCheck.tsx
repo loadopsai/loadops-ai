@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { calcProfit, usd, usdPerMile } from "@/app/lib/profit";
-import { routeMapUrl } from "@/app/lib/mapEmbed";
 import { SAMPLE_TRIPS, SAMPLE_TRUCK } from "@/app/lib/sampleTrips";
+import RoadMap from "./RoadMap";
 
 const STEP = 25;
 const city = (place: string) => place.split(",")[0];
@@ -26,8 +26,7 @@ export default function LoadCheck() {
           <button key={t.from} type="button" aria-pressed={t === trip} onClick={() => { setTrip(t); setRate(t.rate); }}>{city(t.from)} → {city(t.to)}</button>
         ))}
       </div>
-      {/* The key loads a new map without adding a step to the Back button. */}
-      <iframe key={trip.from} className="check-map" title={`Google map of the drive from ${trip.from} to ${trip.to}`} src={routeMapUrl(trip.from, trip.to)} referrerPolicy="strict-origin-when-cross-origin" loading="lazy" allowFullScreen />
+      <RoadMap trip={trip} />
       <div className="check-body">
         <label className="check-rate">
           <span>This load pays<b>{usd(rate)}</b></span>

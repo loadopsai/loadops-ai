@@ -1,10 +1,12 @@
 /** The trips and truck costs behind the figures on the home page. */
 export const SAMPLE_TRUCK = { mpg: 6.5, fuelPrice: 3.75, otherPerMile: 0.95 };
 
-export type SampleTrip = { from: string; to: string; rate: number; loadedMiles: number; emptyMiles: number; tolls: number };
+// Each road follows the interstates, drawn from Natural Earth, which is free to use for anything.
+// https://www.naturalearthdata.com/about/terms-of-use/
+export type SampleTrip = { from: string; to: string; rate: number; loadedMiles: number; emptyMiles: number; tolls: number; road: string };
 
 export const SAMPLE_TRIPS: SampleTrip[] = [
-  { from: "Dallas, TX", to: "Atlanta, GA", rate: 2150, loadedMiles: 780, emptyMiles: 60, tolls: 25 },
-  { from: "Chicago, IL", to: "Denver, CO", rate: 1750, loadedMiles: 1005, emptyMiles: 180, tolls: 25 },
-  { from: "Los Angeles, CA", to: "Phoenix, AZ", rate: 1100, loadedMiles: 375, emptyMiles: 40, tolls: 0 },
+  { from: "Dallas, TX", to: "Atlanta, GA", rate: 2150, loadedMiles: 780, emptyMiles: 60, tolls: 25, road: "gw`gEftxmQg^gE_jAg^~jH_gEnKwyEvrFopInd@_uCvcAod@ooBovA~Wod@vj@_bm@_|BopIfkPgraAv_Ww~aAnvAgsVnoBo_OnhCoot@vcAwhK_XoqPfw@gaU?_jZgbCo{KoaDg_`@_jAgj{@fiBgwYf{Cw}Hnd@wn\\gmE_pRohC_|BnKgpAozD_rGovAomMoK_sN_q@_gE_nD_`F_cB_|[nKg_G~mDwqXvQwcZ_q@wzLvuBo`V~p@_c[nKgjb@~mDofg@nKodY~p@wnCwQw`EnaDo`o@vuB_bT~iAwbl@vyEwcs@fiBwhK~cI_iSfw@wzLvuB_}I?g|J_kHgb\\~iAw_W_cBocRnK_~PnvAgnL~jHgrOnoBopIvuBokX?gmE_jAw}Hvj@ofN_X_zMgiBoiJ?o{KooBghTgtD_tUvuBwwPwQ__X_cBwnCvQwn\\_jAwoJf^_uC?onT_q@ghT~iA_`F?wnCgw@wzLw`Ew}HoaD_iS_XwaLwrFotLwgDoeGghT__XopIw`E_dIwdHwpQonTo`Vwy^gqHwkG_yFwhKovZwu[ozDo{Kgw@_~P~WwoJooBgkPgEwhK_yFgdQ_nD_rGg}QwtTggMgcJwuBvQgmE_`FovAg^_nD_hL?wnCoaD_zM~bBgfFvj@_`F_X_uC_zM_tn@od@_u\\noB_sNnvA_r`@g^glWgbCw}HwrFgqa@od@_sg@_gE_qYg^_db@oaDoqPwj@w}H?whd@_dI_y_@g^wyE?gmEnlF_r`@o}@?" },
+  { from: "Chicago, IL", to: "Denver, CO", rate: 1750, loadedMiles: 1005, emptyMiles: 180, tolls: 25, road: "ohr~FnfzuOnKnd@nd@vxp@wj@~mD~fEvgDnd@fqHvgDneGfiB~`_AovA~yMgiBvdH_nDvyEwuBfrOwnCnlFwj@naDgE~dbAf^fxG~tCnuSvkGvtTfpAvae@~jHfaU~iAvvInd@vtTovAvoJfEnzD~xFnuSf{CfaUvuBnpInpIfgMfmEn}@fxG~|In}@~{Bf^f|Jw`E?w|AnzDgw@vQg^nlF_Xnav@wyE~vj@g^~}i@ovAnnT?no[wgDn}Yod@foSnd@~|{@_|Bn_h@nvAvlg@?~~tCovAftDgEvuBvj@feXnhCna]naDv~OnKv`EfxGnvA~iAv}Hnd@~b[~tC~nKv|A~b[f{CviR?nuSfbCnaDn}@fmEwj@fgxAnKnchD~gLffF~nKf|JnpIfgMv`EnmMv`EfqH~Wv`EooBnqPgE~kOfpAvuBfgMfbC~kOnvZv`EvyEftD_X~{B~bB~tCvoJfrOfwYn}@v}Hwj@v|AnKncRnvAv`EffFv`EfpAfmEw|An{KfiBflWf^nqPnKvrjBnvAnhyCgw@nKwQvzL~iAfw@nKfbC~_FfyN~cIno[fw@v_W~xFvbl@nKv~OgbCvwi@?fki@_cBfcJ_yF~kOosEfaUwhKfhTwkGnjQocRfzn@_tUfdcAo}@fcc@oaDnuSod@no[nd@~gLwj@fgMv`EviRnvA~{[gbCnfNnKfqa@n}@nqPfbCvsMnvAfhT~_Ff_`@~cIvaL~xFv~OnvAvcZntLv}a@~yM~jz@no[~am@vy^fvR~nKfyNnnTnbd@nvAnlFvj@neGod@fvk@vnCfxGvj@ftDg^~vQv|A~xFvnCflWfqHnkXf^f}Qfw@vyEn~G~nKnKvsMfqH~gLno[na]v`E~gLfnL~aTn~GfmE~jHnvAf^_rG_uCod@" },
+  { from: "Los Angeles, CA", to: "Phoenix, AZ", rate: 1100, loadedMiles: 375, emptyMiles: 40, tolls: 0, road: "_xynE~oupUvj@wuBwj@_db@~xFouS?wsMw|AoqPvj@gps@nzDwu[n~G_vJf^gj{@fw@ovAnKwpQwj@g|J~iAgiBg^onTnhCg{\\~vQwn\\nsEo{KvyEwpQf{CwyE~{BoqPg^_nD~tCghT~bBgi[?gsV_cBw_WwgD_|[fE_~PnaDwmUf|Jote@vcAobKoK_tgAf^wzLwkGwn\\oKgqHwyEwik@~Ww`E~tC_sNnvAwvb@fmEonm@~}PgifBv~OolqAwyEopI_jAoqPnvAw~OvQwbSovA_ePnd@o_OnaDwQfEoeGgw@v|A" },
 ];

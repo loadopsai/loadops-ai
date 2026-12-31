@@ -14,7 +14,6 @@ export interface RouteInfo {
 }
 
 export interface WeatherPoint {
-  location: string;
   tempF: number | null;
   condition: string;
   windMph: number | null;

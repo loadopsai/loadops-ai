@@ -92,7 +92,10 @@ function forecastLines(trip: { pickup: string; delivery: string }, weather: Weat
   const { pickup, delivery } = tripForecast(weather?.pickup?.days, weather?.delivery?.days, arriveDay);
   return {
     text: [pickup && forecastText(trip.pickup, pickup), delivery && forecastText(trip.delivery, delivery)].filter(Boolean).join(" "),
-    warning: weatherWarning([pickup, delivery]),
+    warning: [
+      ...([[trip.pickup, weather?.pickup], [trip.delivery, weather?.delivery]] as const).flatMap(([place, now]) => (now?.alert ? [`Official warning in ${place.split(",")[0]}. ${now.alert}`] : [])),
+      weatherWarning([pickup, delivery]),
+    ].filter(Boolean).join(" "),
   };
 }
 
@@ -233,7 +236,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
     const plannedAt = Date.now();
     const { origin } = route;
     const [weather, stops, traffic] = await Promise.all([
-      optional(callPlanner<Weather>("/api/route-weather", { pickup, delivery, from: route.origin, to: route.destination }, signal)),
+      optional(callPlanner<Weather>("/api/route-weather", { from: route.origin, to: route.destination }, signal)),
       needsStops(planTrip(route, toNumber(planned.emptyMiles), {})) ? findStops("stops", tripId, route, signal) : {},
       origin?.lat != null && origin?.lon != null ? optional(callPlanner<Traffic>("/api/route-traffic", { tripId, lat: origin.lat, lon: origin.lon }, signal)) : null,
     ]);

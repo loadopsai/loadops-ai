@@ -3,7 +3,7 @@ import { TRIAL_DAYS, TRIAL_TRIPS } from "./plans";
 export const FAQ = {
   sources: {
     q: "Where do the numbers come from?",
-    a: "Miles, drive time, fuel stops, rest areas and places to eat come from TomTom, and so does traffic. Weather comes from Open-Meteo. Fuel cost and profit are worked out from the truck costs you enter, so they are estimates.",
+    a: "Miles, drive time, fuel stops, rest areas and places to eat come from TomTom, and so does traffic. Weather comes from the National Weather Service and covers the United States. Fuel cost and profit are worked out from the truck costs you enter, so they are estimates.",
   },
   loadBoard: {
     q: "Is this a load board?",

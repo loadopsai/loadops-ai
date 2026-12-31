@@ -36,13 +36,13 @@ export default function PrivacyPolicy() {
         { id: "share", title: "Who receives it", body: (
           <>
             <Items>{[
-              <><b>Google</b> provides our fonts and the map on our home page. They load straight from Google, so Google receives your IP address. See the <Out href="https://policies.google.com/privacy">Google Privacy Policy</Out>.</>,
+              <><b>Google</b> provides our fonts. They load straight from Google, so Google receives your IP address. See the <Out href="https://policies.google.com/privacy">Google Privacy Policy</Out>.</>,
               <><b>OpenAI</b> receives the truck type and weight, and the pickup, delivery and weather when they matter for the load. It uses them to write short advice about your truck and load.</>,
-              <><b>Open-Meteo</b> receives the pickup and delivery places to find the weather.</>,
+              <><b>The National Weather Service</b>, part of the US government, receives the pickup and delivery points on the map to find the weather. It does not receive your name, email or load from us.</>,
               <><b>TomTom</b> receives your pickup, delivery, truck size and route to find the miles, stops and traffic. It does not receive your name or email from us.</>,
-              <><b>OpenFreeMap</b> sends the planner map straight to your browser, so it sees your IP address and which part of the map you look at. It does not receive your name, email or load from us.</>,
+              <><b>OpenFreeMap</b> sends the maps on our home page and in the planner straight to your browser, so it sees your IP address and which part of the map you look at. It does not receive your name, email or load from us.</>,
               <><b>Supabase</b> stores accounts, saved trucks, saved loads and plans.</>,
-              <><b>Vercel</b> hosts the website and keeps its server records.</>,
+              <><b>Netlify</b> hosts the website and keeps its server records.</>,
               <><b>Gumroad</b> takes payments. It tells us the email you paid with and which plan you bought.</>,
               <><b>Resend</b> delivers messages from our contact form.</>,
               <><b>Meta</b> receives page visits and sign-ups through the Meta Pixel, with your IP address and browser details. Meta can connect these to your Facebook or Instagram account and use them for ads.</>,

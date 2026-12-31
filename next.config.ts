@@ -29,7 +29,7 @@ const contentRules = [
   `connect-src 'self' ${supabase} ${supabase.replace(/^http/, "ws")} https://www.facebook.com https://connect.facebook.net ${MAP_HOST}${dev ? " ws:" : ""}`,
   // The planner map does its drawing work in the background.
   "worker-src 'self' blob:",
-  "frame-src https://www.google.com https://www.facebook.com",
+  `frame-src https://www.facebook.com${MAP_SERVICE === "google" ? " https://www.google.com" : ""}`,
   "form-action 'self' https://www.facebook.com",
   "frame-ancestors 'none'",
   "object-src 'none'",

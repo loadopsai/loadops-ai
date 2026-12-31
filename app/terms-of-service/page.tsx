@@ -54,7 +54,7 @@ export default function TermsOfService() {
             ]}</Items>
           </>
         ) },
-        { id: "others", title: "Maps and other services", body: <p>Routes, stops and traffic come from TomTom: © TomTom. All rights reserved. © OpenStreetMap contributors. The planner map comes from OpenFreeMap: © OpenMapTiles, data from OpenStreetMap. You may use them only inside LoadOps AI for your own trips, and not copy or resell them. The map on our home page comes from Google. When you use it, the current <a href="https://maps.google.com/help/terms_maps.html" target="_blank" rel="noopener noreferrer">Google Maps/Google Earth Additional Terms of Service</a> and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a> apply. Weather comes from Open-Meteo and trip advice from OpenAI. If one of them stops working, part of your plan may be missing.</p> },
+        { id: "others", title: "Maps and other services", body: <p>Routes, stops and traffic come from TomTom: © TomTom. All rights reserved. © OpenStreetMap contributors. The maps come from OpenFreeMap: © OpenMapTiles, data from OpenStreetMap. You may use them only inside LoadOps AI for your own trips, and not copy or resell them. Weather comes from the National Weather Service and trip advice from OpenAI. If one of them stops working, part of your plan may be missing.</p> },
         { id: "tomtom", title: "Rules for TomTom data", body: (
           <>
             <p>TomTom lets us show you its routes, stops and traffic only if you agree to these rules, which follow <a href="https://www.tomtom.com/thirdpartyproductterms/" target="_blank" rel="noopener noreferrer">TomTom&apos;s product terms</a>. By using the planner you agree that:</p>
