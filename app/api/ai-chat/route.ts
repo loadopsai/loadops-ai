@@ -1,20 +1,20 @@
 import OpenAI from "openai";
-import { takeCalls } from "@/app/lib/server/googleCalls";
+import { requireInternalSecret } from "@/app/lib/server/requireInternalSecret";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
 export async function POST(req: Request) {
+  // Switched off for visitors: it costs money, and only hidden pages use it.
+  const denied = requireInternalSecret(req);
+  if (denied) return denied;
+
   try {
     const { message } = await req.json();
 
     if (typeof message !== "string" || !message.trim() || message.length > 2000) {
       return Response.json({ reply: "Please write a message of up to 2,000 characters." }, { status: 400 });
-    }
-
-    if (!(await takeCalls("ai", 1))) {
-      return Response.json({ reply: "The assistant has answered a lot of questions today. Please try again tomorrow." }, { status: 429 });
     }
 
     const response = await openai.chat.completions.create({

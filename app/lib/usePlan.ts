@@ -1,72 +1,51 @@
 import { useEffect, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/app/lib/supabase";
+import { getAccess, type Access } from "@/app/lib/access";
 
-type Plan = "trial" | "free" | "basic" | "pro" | "enterprise";
+const NO_ACCESS: Access = { plan: "free", canUseRoutePlanner: false, hasFleet: false, trialEndsAt: null };
 
 export function usePlan() {
-  const [plan, setPlan] = useState<Plan>("free");
+  const [access, setAccess] = useState<Access>(NO_ACCESS);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
+
     const fetchPlan = async () => {
       const { data: { user } } = await supabase.auth.getUser();
+      if (!active) return;
       if (!user) { setLoading(false); return; }
 
       const { data } = await supabase
-  .from("user_plans")
-  .select("plan, expires_at")
-  .eq("email", user.email)
-  .single();
+        .from("user_plans")
+        .select("plan, expires_at")
+        .eq("email", user.email)
+        .maybeSingle();
+      if (!active) return;
 
-      if (data?.plan === "trial") {
-  const now = new Date();
-  const expiry = new Date(data.expires_at);
-
-  if (expiry > now) {
-    setPlan("trial");
-  } else {
-    // Trial expired → update database
-    const { error } = await supabase
-  .from("user_plans")
-  .update({
-    plan: "free",
-    expires_at: null,
-  })
-  .eq("email", user.email);
-
-if (!error) {
-  setPlan("free");
-} else {
-  console.error(error);
-}
-  }
-} else {
-  setPlan((data?.plan as Plan) || "free");
-}
+      setUser(user);
+      setAccess(getAccess(data, user.created_at));
       setLoading(false);
     };
 
-    fetchPlan();
+    fetchPlan().catch((err) => {
+      console.error("Could not load plan:", err);
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, []);
 
+  const { plan } = access;
   return {
-  plan,
-  loading,
- isTrial: plan === "trial",
- isFree: plan === "free",
-  isBasic:
-  plan === "basic" ||
-  plan === "pro" ||
-  plan === "enterprise",
-
-isPro:
-  plan === "pro" ||
-  plan === "enterprise",
-
-isEnterprise:
-  plan === "enterprise",
-
-canUseRoutePlanner:
-  plan === "enterprise",
-};
+    ...access,
+    user,
+    loading,
+    isTrial: plan === "trial",
+    isFree: plan === "free",
+    isBasic: plan === "basic" || plan === "pro" || plan === "enterprise",
+    isPro: plan === "pro" || plan === "enterprise",
+    isEnterprise: plan === "enterprise",
+  };
 }

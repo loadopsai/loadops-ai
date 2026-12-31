@@ -1,288 +1,174 @@
 import { NextRequest, NextResponse } from "next/server";
-import { takeCalls } from "@/app/lib/server/googleCalls";
+import { decodePolyline, encodePolyline, evenlyAlong, locateOnRoute, milesAtPoints, splitRoute, spreadOut, thin, type Point } from "@/app/lib/server/alongRoute";
+import { MAP_SERVICE } from "@/app/lib/mapService";
+import { isBigChain, isTruckStop } from "@/app/route-planner/tripPlan";
+import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
+import { takeMapCalls } from "@/app/lib/server/googleCalls";
+import { askTomTom } from "@/app/lib/server/tomtom";
+import { claimTripPart } from "@/app/lib/server/tripLimits";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// This endpoint previously used OpenStreetMap Overpass, which frequently
-// timed out or returned "Access Denied" from the free public mirror — hence
-// fuelStops/restStops being empty and "Top Fuel Stop" always showing
-// "No live data". It now uses Google Places API (New) exclusively:
-//   - Step 1 (geocode):  places:searchText   — resolves the pickup string to lat/lon
-//   - Step 2 (discover): places:searchNearby — finds fuel stations + rest/truck stops
-// No Overpass, no Nominatim, no new environment variables — this reuses the
-// same GOOGLE_MAPS_API_KEY already used by /api/google-route.
-// ─────────────────────────────────────────────────────────────────────────────
+// Finds truck stops, rest areas and places to eat along a planned route, with the service
+// chosen in app/lib/mapService.ts: TomTom "along route search", or Google Places "search along route":
+// https://developers.google.com/maps/documentation/places/web-service/search-along-route
 
-// ---------- Types ----------
+export const maxDuration = 60;
 
-interface Stop {
-  name: string;
-  type: "Fuel Station" | "Rest Area";
-  lat: number;
-  lon: number;
-  distanceKm: number;
+const PLACES_URL = "https://places.googleapis.com/v1/places:searchText";
+// Every field here is in Google's Pro price group. Adding ratings or opening hours costs more.
+const FIELDS = "places.id,places.displayName,places.location,places.shortFormattedAddress,places.googleMapsUri";
+const TIMEOUT_MS = 15_000;
+const MAX_POLYLINE_CHARS = 300_000;
+// Google returns at most 20 places per search, so a long trip is searched in two
+// halves. Each search is billed: fuel and rest stops take 2, or 4 on a long trip. Places
+// to eat are searched once for the whole trip, because they matter less. The page asks for each group only when it is needed.
+const LONG_TRIP_MILES = 300;
+const MAX_MILES_OFF_ROUTE = 5;
+/** Longer than any drive in the US and Canada. A made-up line could otherwise use up the day's searches. */
+const MAX_LINE_MILES = 6000;
+
+const SEARCHES = {
+  fuelStops: { textQuery: "truck stop with diesel", includedType: "gas_station" },
+  restStops: { textQuery: "rest area", includedType: "rest_stop" },
+  foodStops: { textQuery: "restaurant", includedType: "restaurant", minRating: 4 },
+};
+
+// TomTom also returns at most 20 places per search. Asking by group alone finds the most:
+// words in the search only match places with those words in their name.
+const TOMTOM_MILES_PER_SEARCH = 300;
+const TOMTOM_POINTS_PER_SEARCH = 200;
+const TOMTOM_MAX_DETOUR_SECONDS = 600;
+/** A rest area on the other side of the highway takes longer to reach than one on yours. */
+const REST_AREA_DETOUR_SECONDS = 300;
+/** Sent for choosing where to stop. The page lists only the main ones. Enough for coast to coast. */
+const MOST_STOPS = 300;
+/** How far apart the listed stops are. A very long trip gets wider gaps, so the list stays short. */
+const milesBetweenStops = (tripMiles: number) => Math.max(Math.min(100, tripMiles / 3.5), tripMiles / 18);
+/** Map services list some toll plazas, bridges and truck scales as rest areas. */
+const isNotForRest = (name: string) => /\b(toll|bridge|tunnel|scales?|weigh)\b/i.test(name) && !/\b(rest|service|welcome|travel)\b/i.test(name);
+const TOMTOM_GROUPS = { truckStops: "7358", restAreas: "7395", fuel: "7311", food: "7315" };
+/** With fewer truck stops than this, normal fuel stations are listed too. */
+const FEW_TRUCK_STOPS = 3;
+
+interface TomTomPlace { poi?: { name?: string }; address?: { freeformAddress?: string }; position?: { lat: number; lon: number } }
+interface Found { name: string; address: string; mapUrl: string; at: Point }
+
+async function tomTomPlaces(points: Point[], miles: number[], group: keyof typeof TOMTOM_GROUPS, apiKey: string, trial: boolean): Promise<Found[]> {
+  const parts = splitRoute(points, miles, Math.ceil(miles[miles.length - 1] / TOMTOM_MILES_PER_SEARCH));
+  if (trial && !(await takeMapCalls("tomtom trial searches", parts.length))) throw new Error("The daily limit for trials is reached.");
+  if (!(await takeMapCalls("tomtom searches", parts.length))) throw new Error("The daily limit is reached.");
+  const pages: { results?: TomTomPlace[] }[] = await Promise.all(parts.map((part) => {
+    const partMiles = milesAtPoints(part);
+    const line = thin(part, partMiles, partMiles[partMiles.length - 1] / TOMTOM_POINTS_PER_SEARCH);
+    return askTomTom("/search/2/searchAlongRoute/.json", {
+      categorySet: TOMTOM_GROUPS[group], limit: "20", maxDetourTime: String(group === "restAreas" ? REST_AREA_DETOUR_SECONDS : TOMTOM_MAX_DETOUR_SECONDS), spreadingMode: "plan",
+    }, apiKey, { route: { points: line.map(([lat, lon]) => ({ lat, lon })) } });
+  }));
+  return pages.flatMap(({ results = [] }) => results).flatMap(({ poi, address, position }) =>
+    (poi?.name && position ? [{ name: poi.name, address: address?.freeformAddress ?? "", mapUrl: "", at: [position.lat, position.lon] as Point }] : []));
 }
 
-/** Minimal shape of a Places API (New) `Place` — only the fields we request. */
 interface GooglePlace {
   id?: string;
-  displayName?: { text?: string; languageCode?: string };
+  displayName?: { text?: string };
   location?: { latitude?: number; longitude?: number };
-  primaryType?: string;
+  shortFormattedAddress?: string;
+  googleMapsUri?: string;
 }
 
-interface GooglePlacesSearchTextResponse {
-  places?: GooglePlace[];
-}
-
-interface GooglePlacesSearchNearbyResponse {
-  places?: GooglePlace[];
-}
-
-/** Places API (New) error envelope, e.g. { error: { code, message, status } } */
-interface GooglePlacesErrorResponse {
-  error?: { code?: number; message?: string; status?: string };
-}
-
-class HttpError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-
-// ---------- Config ----------
-
-const PLACES_SEARCH_TEXT_URL = "https://places.googleapis.com/v1/places:searchText";
-const PLACES_SEARCH_NEARBY_URL = "https://places.googleapis.com/v1/places:searchNearby";
-const SEARCH_RADIUS_M = 50_000; // 50km, per requirements
-const FETCH_TIMEOUT_MS = 15_000;
-const MAX_RESULTS_PER_TYPE = 20; // Places API (New) hard cap per request
-
-// Google Places "Table A" types used for each stop category. Google
-// periodically revises this type list — if either of these ever starts
-// returning 400 INVALID_ARGUMENT, check the current supported types at
-// https://developers.google.com/maps/documentation/places/web-service/place-types
-const FUEL_INCLUDED_TYPES = ["gas_station"];
-const REST_INCLUDED_TYPES = ["rest_stop", "truck_stop"];
-
-// Requesting only Basic-tier fields (id, displayName, location, primaryType)
-// keeps this on Google's cheapest Places API (New) billing tier — avoid
-// adding fields like photos/reviews/formattedAddress unless you need them,
-// since that moves the whole call to a pricier SKU.
-const NEARBY_FIELD_MASK = "places.id,places.displayName,places.location,places.primaryType";
-const TEXT_SEARCH_FIELD_MASK = "places.id,places.displayName,places.location";
-
-// ---------- Helpers ----------
-
-/** fetch with a hard timeout so a slow upstream never hangs the request */
-async function fetchWithTimeout(
-  url: string,
-  options: RequestInit = {},
-  timeoutMs = FETCH_TIMEOUT_MS
-): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-/** Haversine distance in km between two lat/lon points */
-function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) ** 2;
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
-
-/** Maps a Places API HTTP failure to a client-safe HttpError with the right status. */
-async function throwForFailedResponse(res: Response, context: string): Promise<never> {
-  const body: GooglePlacesErrorResponse = await res.json().catch(() => ({}));
-  const message = body.error?.message ?? `${context} failed (${res.status})`;
-
-  console.error(`Google Places error [${context}] ${res.status}:`, body.error ?? message);
-
-  if (res.status === 400) throw new HttpError(400, `Invalid request to Google Places (${context}): ${message}`);
-  if (res.status === 401 || res.status === 403) {
-    throw new HttpError(403, "Google Places API key is invalid or lacks Places API (New) access.");
-  }
-  if (res.status === 429) throw new HttpError(429, "Google Places quota exceeded. Try again shortly.");
-  throw new HttpError(502, `Google Places service error (${context}): ${message}`);
-}
-
-function requireApiKey(): string {
-  const apiKey = process.env.GOOGLE_MAPS_API_KEY;
-  if (!apiKey) {
-    console.error("GOOGLE_MAPS_API_KEY is not set.");
-    throw new HttpError(500, "Server configuration error: Google Maps API key missing.");
-  }
-  return apiKey;
-}
-
-/**
- * Step 1: Geocode the pickup string using Places API (New) Text Search.
- * Using Places (New) here — rather than the legacy Geocoding API — means
- * this endpoint only depends on a single Google API being enabled.
- */
-async function geocode(pickup: string, apiKey: string): Promise<{ lat: number; lon: number }> {
-  const res = await fetchWithTimeout(PLACES_SEARCH_TEXT_URL, {
+async function searchAlong(encodedPolyline: string, search: object, apiKey: string): Promise<GooglePlace[]> {
+  const res = await fetch(PLACES_URL, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": apiKey,
-      "X-Goog-FieldMask": TEXT_SEARCH_FIELD_MASK,
-    },
-    body: JSON.stringify({ textQuery: pickup }),
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": apiKey, "X-Goog-FieldMask": FIELDS },
+    body: JSON.stringify({ ...search, strictTypeFiltering: true, searchAlongRouteParameters: { polyline: { encodedPolyline } } }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
-
-  if (!res.ok) await throwForFailedResponse(res, "geocode");
-
-  const data: GooglePlacesSearchTextResponse = await res.json();
-  const first = data.places?.[0];
-  const lat = first?.location?.latitude;
-  const lon = first?.location?.longitude;
-
-  if (typeof lat !== "number" || typeof lon !== "number") {
-    throw new HttpError(404, "Location not found");
-  }
-
-  return { lat, lon };
-}
-
-/**
- * Step 2: Nearby Search for a single category of stop (fuel or rest/truck).
- * rankPreference: "DISTANCE" asks Google to order results nearest-first;
- * we still recompute + sort locally with Haversine so distanceKm is exact
- * and consistent regardless of what Google's ranking returns.
- */
-async function searchNearby(
-  lat: number,
-  lon: number,
-  includedTypes: string[],
-  apiKey: string,
-  context: string
-): Promise<GooglePlace[]> {
-  const res = await fetchWithTimeout(PLACES_SEARCH_NEARBY_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": apiKey,
-      "X-Goog-FieldMask": NEARBY_FIELD_MASK,
-    },
-    body: JSON.stringify({
-      includedTypes,
-      maxResultCount: MAX_RESULTS_PER_TYPE,
-      rankPreference: "DISTANCE",
-      locationRestriction: {
-        circle: {
-          center: { latitude: lat, longitude: lon },
-          radius: SEARCH_RADIUS_M,
-        },
-      },
-    }),
-  });
-
-  if (!res.ok) await throwForFailedResponse(res, context);
-
-  const data: GooglePlacesSearchNearbyResponse = await res.json();
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Google Places ${res.status}: ${data.error?.message}`);
   return data.places ?? [];
 }
 
-function toStops(places: GooglePlace[], origin: { lat: number; lon: number }, type: Stop["type"]): Stop[] {
-  return places
-    .filter((p) => typeof p.location?.latitude === "number" && typeof p.location?.longitude === "number")
-    .map((p) => {
-      const lat = p.location!.latitude as number;
-      const lon = p.location!.longitude as number;
-      return {
-        name: p.displayName?.text?.trim() || "Unnamed Stop",
-        type,
-        lat,
-        lon,
-        distanceKm: Math.round(distanceKm(origin.lat, origin.lon, lat, lon) * 10) / 10,
-      };
-    });
-}
-
-// ---------- Route ----------
-
 export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json().catch(() => null);
-    const pickup = body?.pickup;
+  const user = await requirePlannerAccess(req);
+  if (user instanceof NextResponse) return user;
 
-    if (typeof pickup !== "string" || !pickup.trim()) {
-      return NextResponse.json(
-        { error: "`pickup` is required and must be a non-empty string" },
-        { status: 400 }
-      );
-    }
-
-    const apiKey = requireApiKey();
-    // One search to find the pickup, then one each for fuel and rest stops.
-    if (!(await takeCalls("places", 3))) throw new HttpError(429, "Today's limit for finding stops is reached. Please try again tomorrow.");
-    const origin = await geocode(pickup.trim(), apiKey);
-
-    // Fuel and rest/truck stops are independent lookups — fetch in parallel
-    // and let one succeed even if the other fails.
-    const [fuelRes, restRes] = await Promise.allSettled([
-      searchNearby(origin.lat, origin.lon, FUEL_INCLUDED_TYPES, apiKey, "fuel search"),
-      searchNearby(origin.lat, origin.lon, REST_INCLUDED_TYPES, apiKey, "rest stop search"),
-    ]);
-
-    if (fuelRes.status === "rejected") {
-      console.error("Fuel stop search failed:", fuelRes.reason);
-    }
-    if (restRes.status === "rejected") {
-      console.error("Rest stop search failed:", restRes.reason);
-    }
-
-    const fuelPlaces = fuelRes.status === "fulfilled" ? fuelRes.value : [];
-    const restPlaces = restRes.status === "fulfilled" ? restRes.value : [];
-
-    const fuelStops = toStops(fuelPlaces, origin, "Fuel Station").sort(
-      (a, b) => a.distanceKm - b.distanceKm
-    );
-    const restStops = toStops(restPlaces, origin, "Rest Area").sort(
-      (a, b) => a.distanceKm - b.distanceKm
-    );
-
-    console.log(
-      `Route stops for "${pickup}": ${fuelStops.length} fuel, ${restStops.length} rest (origin ${origin.lat},${origin.lon})`
-    );
-
-    return NextResponse.json({
-      origin,
-      fuelStops,
-      restStops,
-    });
-  } catch (err: unknown) {
-    if (err instanceof HttpError) {
-      console.error(`ROUTE STOPS ERROR [${err.status}]:`, err.message);
-      return NextResponse.json({ error: err.message }, { status: err.status });
-    }
-
-    if (err instanceof Error && err.name === "AbortError") {
-      console.error("ROUTE STOPS ERROR: upstream request timed out");
-      return NextResponse.json(
-        { error: "Upstream location service timed out" },
-        { status: 504 }
-      );
-    }
-
-    console.error("ROUTE STOPS ERROR:", err);
-    return NextResponse.json(
-      { error: "Unexpected server error" },
-      { status: 500 }
-    );
+  const body = await req.json().catch(() => null);
+  const { polyline, distanceMiles, tripId, kind } = body ?? {};
+  if (typeof polyline !== "string" || !polyline || polyline.length > MAX_POLYLINE_CHARS || !(distanceMiles > 0)) {
+    return NextResponse.json({ error: "A planned route is required." }, { status: 400 });
   }
+
+  const keyName = MAP_SERVICE === "tomtom" ? "TOMTOM_API_KEY" : "GOOGLE_MAPS_API_KEY";
+  const apiKey = process.env[keyName]?.trim();
+  if (!apiKey) {
+    console.error(`${keyName} is not set.`);
+    return NextResponse.json({ error: "Server configuration error." }, { status: 500 });
+  }
+
+  const points = decodePolyline(polyline);
+  const miles = milesAtPoints(points);
+  const lineMiles = miles[miles.length - 1];
+  if (!(lineMiles > 0 && lineMiles <= MAX_LINE_MILES)) return NextResponse.json({ error: "A planned route is required." }, { status: 400 });
+
+  if (kind !== "stops" && kind !== "food") return NextResponse.json({ error: "Choose which stops to find." }, { status: 400 });
+  const refused = await claimTripPart(user, tripId, kind);
+  if (refused) return refused;
+
+  const placesToEat = Math.min(8, Math.max(3, Math.round(distanceMiles / 100)));
+  /** Puts places in driving order, spread over the trip. A real truck stop wins over a fuel station near it. */
+  const inOrder = (places: Found[], truckStopsFirst: boolean) => {
+    // The parts of a long trip share an edge, so one place can be found twice.
+    const unique = [...new Map(places.map((place) => [`${place.name} ${place.at}`, place])).values()];
+    const located = unique.flatMap((place) => {
+      const { mile, milesOff } = locateOnRoute(place.at, points, miles);
+      return milesOff > MAX_MILES_OFF_ROUTE ? [] : [{ ...place, mile, milesOff: milesOff + (truckStopsFirst && !isTruckStop(place.name) ? MAX_MILES_OFF_ROUTE : 0) }];
+    });
+    const chainCost = (name: string) => (!truckStopsFirst || isBigChain(name) ? 0 : 0.3);
+    const every = milesBetweenStops(lineMiles);
+    // An ordinary fuel station is listed only where no truck stop is near.
+    const truckStopMiles = truckStopsFirst ? located.filter((place) => isTruckStop(place.name)).map((place) => place.mile) : [];
+    const worthListing = located.filter((place) => !truckStopsFirst || isTruckStop(place.name) || !truckStopMiles.some((mile) => Math.abs(mile - place.mile) < every));
+    const main = kind === "food"
+      ? spreadOut(located, lineMiles, placesToEat)
+      : evenlyAlong(worthListing, every, (place) => chainCost(place.name) + (place.milesOff % MAX_MILES_OFF_ROUTE) / (2 * MAX_MILES_OFF_ROUTE));
+    const others = located.filter((place) => !main.includes(place) && (!truckStopsFirst || isTruckStop(place.name))).slice(0, MOST_STOPS);
+    return [...main, ...(kind === "stops" ? others : [])].sort((a, b) => a.mile - b.mile).map((place) => ({
+      name: place.name, address: place.address, mapUrl: place.mapUrl, lat: place.at[0], lon: place.at[1],
+      mile: Math.round((place.mile / lineMiles) * distanceMiles),
+      main: main.includes(place), truckStop: truckStopsFirst && isTruckStop(place.name),
+    }));
+  };
+  // One kind of stop can fail without losing the others. null means "could not check".
+  const optional = (search: Promise<Found[]>, truckStopsFirst = false) => search.then((places) => inOrder(places, truckStopsFirst)).catch((err) => {
+    console.error("Stop search failed:", err);
+    return null;
+  });
+
+  if (MAP_SERVICE === "tomtom") {
+    const find = (group: keyof typeof TOMTOM_GROUPS) => tomTomPlaces(points, miles, group, apiKey, user.access.plan === "trial");
+    if (kind === "food") return NextResponse.json({ foodStops: await optional(find("food")) });
+    const truckStops = async () => {
+      const found = await find("truckStops");
+      if (found.length >= FEW_TRUCK_STOPS) return found;
+      return [...found, ...await find("fuel").catch((err) => { console.error("Fuel search failed:", err); return []; })];
+    };
+    const [fuelStops, restStops] = await Promise.all([optional(truckStops(), true), optional(find("restAreas").then((places) => places.filter(({ name }) => !isTruckStop(name) && !isNotForRest(name))))]);
+    return NextResponse.json({ fuelStops, restStops });
+  }
+
+  const parts = splitRoute(points, miles, kind === "stops" && distanceMiles > LONG_TRIP_MILES ? 2 : 1).map(encodePolyline);
+  const searches = kind === "food" ? [SEARCHES.foodStops] : [SEARCHES.fuelStops, SEARCHES.restStops];
+  if (!(await takeMapCalls("places", searches.length * parts.length))) {
+    return NextResponse.json({ error: "Today's limit for finding stops is reached. Please try again tomorrow." }, { status: 429 });
+  }
+  const find = async (search: object): Promise<Found[]> => {
+    const places = (await Promise.all(parts.map((part) => searchAlong(part, search, apiKey)))).flat();
+    const unique = new Map(places.map((place) => [place.id, place]));
+    return [...unique.values()].flatMap((place) => {
+      const { latitude, longitude } = place.location ?? {};
+      if (latitude == null || longitude == null || !place.displayName?.text) return [];
+      return [{ name: place.displayName.text, address: place.shortFormattedAddress ?? "", mapUrl: place.googleMapsUri ?? "", at: [latitude, longitude] as Point }];
+    });
+  };
+  const [first, second] = await Promise.all(searches.map((search) => optional(find(search), search === SEARCHES.fuelStops)));
+  return NextResponse.json(kind === "food" ? { foodStops: first } : { fuelStops: first, restStops: second });
 }

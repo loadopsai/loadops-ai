@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { takeCalls } from "@/app/lib/server/googleCalls";
+import { claimTripPart } from "@/app/lib/server/tripLimits";
+import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 
 // ---------- Types ----------
 
@@ -52,6 +53,9 @@ function isValidCoordinate(value: unknown): value is number {
 // ---------- Route ----------
 
 export async function POST(req: NextRequest) {
+  const user = await requirePlannerAccess(req);
+  if (user instanceof NextResponse) return user;
+
   try {
     const apiKey = process.env.TOMTOM_API_KEY;
     if (!apiKey) {
@@ -81,7 +85,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!(await takeCalls("traffic", 1))) throw new HttpError(429, "Today's traffic limit is reached. Please try again tomorrow.");
+    const refused = await claimTripPart(user, body.tripId, "traffic");
+    if (refused) return refused;
 
     const url = `${TOMTOM_URL}?point=${lat},${lon}&key=${apiKey}`;
 

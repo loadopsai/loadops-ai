@@ -15,7 +15,7 @@ const CallContext = createContext<VideoCallApi | null>(null);
 export function useCall(): VideoCallApi {
   const ctx = useContext(CallContext);
   if (!ctx) {
-    throw new Error("useCall() must be used inside <GlobalCallProvider>. Wrap it around your app in app/layout.tsx.");
+    throw new Error("useCall() must be used inside <GlobalCallProvider>. Wrap it around the page in its layout.tsx.");
   }
   return ctx;
 }
