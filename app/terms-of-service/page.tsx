@@ -12,7 +12,7 @@ export default function TermsOfService() {
       intro="The agreement between you and us when you use the route planner."
       summary="The planner gives estimates to help you choose and plan a load. It is not a truck GPS. You decide which loads to take and how to drive safely and legally. These terms also limit what we owe you and say how disputes are settled, so please read them."
       sections={[
-        { id: "agreement", title: "This agreement", body: <p>These terms are between you and <Detail of="legalName" />, <Detail of="address" /> (&quot;LoadOps AI&quot;, &quot;we&quot;). By creating an account or using the planner, you agree to them. If you do not agree, please do not use it. If you use it for a company, you confirm that you may agree for that company.</p> },
+        { id: "agreement", title: "This agreement", body: <p>These terms are between you and <Detail of="legalName" /> (&quot;LoadOps AI&quot;, &quot;we&quot;). By creating an account or using the planner, you agree to them. If you do not agree, please do not use it. If you use it for a company, you confirm that you may agree for that company.</p> },
         { id: "who", title: "Who can use it", body: <p>You must be 18 or older and able to make a binding agreement. The planner is made for trucking in the United States. Give us a correct email address, keep your password private, and tell us if someone else uses your account.</p> },
         { id: "planner", title: "What the planner does", body: (
           <>
@@ -81,12 +81,10 @@ export default function TermsOfService() {
         { id: "indemnity", title: "Claims caused by your use", body: <p>If someone makes a claim against us because you broke these terms, broke the law, or because of a load you hauled or arranged, you agree to cover our reasonable costs from that claim, including lawyers&apos; fees.</p> },
         { id: "disputes", title: "Law and disputes", body: (
           <>
-            <p>The laws of the State of Texas, USA apply to these terms.</p>
             <Items>{[
-              <><b>Talk first.</b> Email us, and we will both try to solve the problem within 30 days.</>,
-              <><b>Arbitration.</b> If that fails, the dispute goes to binding arbitration run by the American Arbitration Association under its Commercial Arbitration Rules, in Dallas, Texas.</>,
-              <><b>No class actions.</b> YOU AND WE MAY BRING CLAIMS ONLY AS INDIVIDUALS, NOT AS PART OF A CLASS ACTION OR CLASS ARBITRATION.</>,
-              <><b>Urgent cases.</b> Either of us may ask a court in Dallas County, Texas for an urgent order to prevent serious harm.</>,
+              <><b>Talk first.</b> Email <Support />, and we will both try to solve the problem within 30 days.</>,
+              <><b>The law.</b> The law of the place where LoadOps AI is run applies to these terms.</>,
+              <><b>Your rights.</b> These terms do not take away rights that the law where you live gives you as a customer. If that law lets you use its protection or go to a court near you, you still can.</>,
             ]}</Items>
           </>
         ) },

@@ -6,7 +6,7 @@ export interface PolicySection { id: string; title: string; body: ReactNode }
 
 /** A company detail, or a marked gap when it has not been filled in yet. */
 export function Detail({ of }: { of: keyof typeof COMPANY }) {
-  const gap = { legalName: "Add: legal company name", address: "Add: company address", policyDate: "Add: date these go live" };
+  const gap = { legalName: "Add: business or owner name", policyDate: "Add: date these go live" };
   return COMPANY[of] || <mark className="policy-gap">[{gap[of]}]</mark>;
 }
 
