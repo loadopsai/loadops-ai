@@ -332,7 +332,6 @@
 .lo .policy-items li { position: relative; padding-left: 22px; line-height: 1.65; }
 .lo .policy-items li::before { content: ""; position: absolute; top: 0.68em; left: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
 .lo .policy-highlight { padding: 16px 20px; border-radius: 12px; background: var(--blue-l); font-size: 0.93rem; line-height: 1.65; color: var(--txt); }
-.lo .policy-gap { padding: 1px 6px; border-radius: 5px; background: #ffe58f; color: var(--txt); font-weight: 700; }
 .lo .policy-contact-card { margin-top: 40px; padding: 32px; border-radius: 18px; background: var(--bg); scroll-margin-top: 88px; }
 .lo .policy-contact-sub { margin: 8px 0 20px; }
 .lo .policy-contact-card .btn-row { justify-content: flex-start; }

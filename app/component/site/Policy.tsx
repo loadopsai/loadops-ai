@@ -17,7 +17,7 @@ export default function Policy({ title, intro, summary, sections }: { title: Rea
         <div className="eyebrow">Legal</div>
         <h1>{title}</h1>
         <p className="hero-sub">{intro}</p>
-        <div className="policy-date">Last updated: {POLICY_DATE || <mark className="policy-gap">[Add: date these go live]</mark>}</div>
+        <div className="policy-date">Last updated: {POLICY_DATE}</div>
       </section>
       <div className="policy-layout">
         <nav className="policy-toc" aria-label="On this page">
