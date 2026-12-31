@@ -1,4 +1,4 @@
-import { TRIAL_DAYS, TRIAL_TRIPS } from "./plans";
+import { REFUND_DAYS, TRIAL_DAYS, TRIAL_TRIPS } from "./plans";
 
 export const FAQ = {
   sources: {
@@ -12,6 +12,10 @@ export const FAQ = {
   gps: {
     q: "Does it replace my truck GPS?",
     a: "No. Use it to choose and plan the load, then drive with your truck GPS. Routes are for a common truck size, not your exact truck, and road limits can be missing.",
+  },
+  refund: {
+    q: "Can I get my money back?",
+    a: `Yes. If the planner is not for you, email support@loadopsai.co within ${REFUND_DAYS} days of your first payment and we refund it in full. Later payments are refunded only in the cases listed in our Refund Policy.`,
   },
   trialEnd: {
     q: "How does the free trial work?",

@@ -44,7 +44,7 @@ export default function PrivacyPolicy() {
               <><b>Supabase</b> stores accounts, saved trucks, saved loads and plans.</>,
               <><b>Netlify</b> hosts the website and keeps its server records.</>,
               <><b>Gumroad</b> takes payments. It tells us the email you paid with and which plan you bought.</>,
-              <><b>Resend</b> delivers messages from our contact form.</>,
+              <><b>Resend</b> delivers our account emails, such as sign-up and password links, and messages from our contact form.</>,
               <><b>Meta</b> receives page visits and sign-ups through the Meta Pixel, with your IP address and browser details. Meta can connect these to your Facebook or Instagram account and use them for ads.</>,
             ]}</Items>
             <p>We may also share information when the law requires it, to stop fraud or protect people, or if the business is sold. If it is sold, we will tell you.</p>

@@ -2,6 +2,8 @@
 // match the prices set on Gumroad for the same products.
 export const TRIAL_DAYS = 7;
 export const TRIAL_TRIPS = 3;
+/** A full refund, for any reason, this many days after a customer's first payment. */
+export const REFUND_DAYS = 7;
 export const TRIAL_OFFER = `Plan ${TRIAL_TRIPS} trips free in your first ${TRIAL_DAYS} days`;
 
 /**

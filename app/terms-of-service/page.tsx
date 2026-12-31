@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Policy, { Detail, Items, Support } from "@/app/component/site/Policy";
-import { PAID_TRIPS_DAYS, PAID_TRIPS_PER_DAY, PLANS, SOLO_TRUCK_CHANGE_DAYS, SOLO_TRUCK_CHANGES, TRIAL_DAYS, TRIAL_TRIPS } from "@/app/lib/plans";
+import { PAID_TRIPS_DAYS, PAID_TRIPS_PER_DAY, PLANS, REFUND_DAYS, SOLO_TRUCK_CHANGE_DAYS, SOLO_TRUCK_CHANGES, TRIAL_DAYS, TRIAL_TRIPS } from "@/app/lib/plans";
 
 export const metadata: Metadata = { title: "Terms of Service", description: "The rules for using the LoadOps AI route planner." };
 
@@ -37,7 +37,7 @@ export default function TermsOfService() {
               <><b>Payment.</b> Gumroad sells the plans and takes the payment under its own <a href="https://gumroad.com/terms" target="_blank" rel="noopener noreferrer">terms</a>. Pay with the same email you use to log in, so your plan switches on.</>,
               <><b>Renewal.</b> Plans renew by themselves each month or each year until you cancel. If a payment fails, we may stop paid access.</>,
               <><b>Cancelling.</b> Cancel at any time from your Gumroad receipt, or email us. You keep the planner until the end of the time you paid for.</>,
-              <><b>Refunds.</b> Our <Link href="/refund-policy">Refund Policy</Link> is part of these terms.</>,
+              <><b>Refunds.</b> You can get a full refund within {REFUND_DAYS} days of your first payment. Our <Link href="/refund-policy">Refund Policy</Link> is part of these terms.</>,
               <><b>Price changes.</b> We will email you at least 30 days before your price goes up.</>,
             ]}</Items>
           </>

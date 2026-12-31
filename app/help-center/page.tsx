@@ -26,6 +26,7 @@ const SECTIONS: HelpSection[] = [
     FAQ.trialEnd,
     { q: "I paid but the planner is still locked", a: "Your plan is matched by email. If you paid with a different email from the one you log in with, write to support@loadopsai.co and we will fix it." },
     { q: "How do I cancel?", a: "Use the link in your Gumroad receipt, or email support@loadopsai.co." },
+    FAQ.refund,
   ] },
   { icon: <LuUser />, title: "Your account", items: [
     { q: "How do I reset my password?", a: "On the log in page, type your email and choose Forgot password. We email you a link to set a new one." },

@@ -27,7 +27,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   id="meta-pixel"
   strategy="afterInteractive"
   dangerouslySetInnerHTML={{
-    __html: `
+    // Links from our emails carry a private login code in the address, so Meta is not loaded for those.
+    // Meta would also count each page change a second time and record button presses. Both are off:
+    // MetaPixelPageView counts page changes, and the privacy policy promises only visits and sign-ups.
+    __html: `if (!/access_token|token_hash|[?&]code=/.test(location.search + location.hash)) {
       !function(f,b,e,v,n,t,s)
       {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
       n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -37,8 +40,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       s.parentNode.insertBefore(t,s)}(window, document,'script',
       'https://connect.facebook.net/en_US/fbevents.js');
 
-      fbq('init', '${940364195777525}');
+      fbq.disablePushState = true;
+      fbq('set', 'autoConfig', false, '${META_PIXEL_ID}');
+      fbq('init', '${META_PIXEL_ID}');
       fbq('track', 'PageView');
+      }
     `,
   }}
 />

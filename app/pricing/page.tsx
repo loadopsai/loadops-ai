@@ -6,7 +6,7 @@ import Plans from "@/app/component/site/Plans";
 import Points from "@/app/component/site/Points";
 import TrialBand from "@/app/component/site/TrialBand";
 import { FAQ } from "@/app/lib/faq";
-import { PAID_TRIPS_DAYS, PLANS, TRIAL_OFFER } from "@/app/lib/plans";
+import { PAID_TRIPS_DAYS, PLANS, REFUND_DAYS, TRIAL_OFFER } from "@/app/lib/plans";
 import planScreen from "@/app/screens/plan.webp";
 import trucksScreen from "@/app/screens/trucks.webp";
 import weekScreen from "@/app/screens/week.webp";
@@ -24,8 +24,8 @@ export default function PricingPage() {
         <h1>The full route planner,<br />from <em>$15 a month</em></h1>
         <p className="hero-sub">One bad load can cost more than a month of Fleet. {TRIAL_OFFER}, then decide.</p>
         <Plans />
-        <div className="proof"><span><b>No</b> setup fee</span><span><b>No</b> card for the trial</span><span><b>Cancel</b> anytime</span></div>
-        <p className="fine">Pay with the same email you use to log in, so your plan switches on by itself. Payments are handled by Gumroad.</p>
+        <div className="proof"><span><b>No</b> card for the trial</span><span><b>Cancel</b> anytime</span><span><b>{REFUND_DAYS}-day</b> refund</span></div>
+        <p className="fine">Get a full refund within {REFUND_DAYS} days of your first payment. Pay with the same email you use to log in, so your plan switches on by itself. Payments are handled by Gumroad.</p>
       </section>
       <section className="sec alt split">
         <div>
@@ -77,6 +77,7 @@ export default function PricingPage() {
           { q: "Can I move from Solo to Fleet?", a: "Yes. Buy Fleet with the same email, then cancel Solo from its Gumroad receipt so you do not pay for both. Your truck stays saved." },
           { q: "Does it renew?", a: "Yes. Monthly plans renew each month and yearly plans each year, until you cancel." },
           { q: "How do I cancel?", a: "Use the link in your Gumroad receipt, or email support@loadopsai.co and we will help you." },
+          FAQ.refund,
         ]} />
       </section>
       <TrialBand />
