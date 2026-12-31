@@ -340,7 +340,8 @@ async function askGoogleForRoute({ origin, destination, waypoints, avoidTolls, a
 }
 
 async function askTomTomForRoute({ origin, destination, truck, waypoints, avoidTolls, avoidHighways }: Wanted, apiKey: string): Promise<FoundRoute> {
-  if (!(await takeMapCalls("tomtom routes", 1))) throw new HttpError(429, DAY_LIMIT);
+  // Every place on the way is one more lookup, so it counts as one more route.
+  if (!(await takeMapCalls("tomtom routes", 1 + waypoints.length))) throw new HttpError(429, DAY_LIMIT);
   try {
     const typed = [origin, ...waypoints, destination];
     const found = await Promise.all(typed.map((place) => findPlace(place, apiKey)));

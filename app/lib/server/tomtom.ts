@@ -106,7 +106,20 @@ export function makeMapPass(key: string): string {
   return `${until}.${sign(until, key)}`;
 }
 
-export function isMapPass(pass: string | null, key: string): boolean {
+/** Far more squares than one person looks at. Each running copy of the server counts for itself. */
+const SQUARES_PER_PASS = 3000;
+const MAX_PASSES = 5000;
+const squares = new Map<string, number>();
+
+/** Counts one square for a pass. Returns false when the pass was used too much, as a script would. */
+export function takeSquare(pass: string): boolean {
+  if (squares.size >= MAX_PASSES && !squares.has(pass)) squares.clear();
+  const used = (squares.get(pass) ?? 0) + 1;
+  squares.set(pass, used);
+  return used <= SQUARES_PER_PASS;
+}
+
+export function isMapPass(pass: string | null, key: string): pass is string {
   const [until = "", given = ""] = pass?.split(".") ?? [];
   const right = Buffer.from(sign(until, key)), other = Buffer.from(given);
   return right.length === other.length && timingSafeEqual(right, other) && Number(until) > Date.now();

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { isMapPass } from "@/app/lib/server/tomtom";
+import { isMapPass, takeSquare } from "@/app/lib/server/tomtom";
 
 // One square of the planner map. It is outside /api so the browser may keep it for as long
 // as TomTom's own answer allows, and no longer.
@@ -17,7 +17,9 @@ const askForSquare = (path: string, key: string) =>
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ z: string; x: string; y: string }> }) {
   const key = process.env.TOMTOM_API_KEY?.trim();
-  if (!key || !isMapPass(req.nextUrl.searchParams.get("pass"), key)) return new Response(null, { status: 403 });
+  const pass = req.nextUrl.searchParams.get("pass");
+  if (!key || !isMapPass(pass, key)) return new Response(null, { status: 403 });
+  if (!takeSquare(pass)) return new Response(null, { status: 429 });
 
   const { z, x, y } = await params;
   const square = [z, x, y].map(Number);

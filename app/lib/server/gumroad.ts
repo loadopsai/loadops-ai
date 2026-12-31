@@ -14,7 +14,9 @@ const PRODUCT_PLANS: Record<string, string> = {
 /** Bigger plans have a higher number. */
 export const planRank = (plan: string | null) => ["basic", "pro", "enterprise"].indexOf(plan ?? "");
 
-const SALES_URL = "https://api.gumroad.com/v2/sales";
+const API = "https://api.gumroad.com/v2";
+/** A subscription that gives no more access. "pending_cancellation" is still paid for until its last day. */
+const ENDED = ["cancelled", "failed_payment", "fixed_subscription_period_ended"];
 
 interface GumroadSale {
   id?: string;
@@ -26,6 +28,7 @@ interface GumroadSale {
   chargedback?: boolean;
   /** True once a subscription gives no more access. A cancelled one stays false until its paid time runs out. */
   dead?: boolean;
+  ended?: boolean;
 }
 
 export interface Sale {
@@ -46,14 +49,14 @@ function readSale(sale: GumroadSale): Sale {
     email: (sale.purchase_email ?? sale.email ?? "").toLowerCase().trim(),
     plan: PRODUCT_PLANS[product] ?? null,
     subscriptionId: sale.subscription_id ?? null,
-    over: Boolean(sale.refunded || sale.chargedback || sale.dead),
+    over: Boolean(sale.refunded || sale.chargedback || sale.dead || sale.ended),
   };
 }
 
 async function ask(path: string, query: Record<string, string> = {}) {
   const token = process.env.GUMROAD_ACCESS_TOKEN;
   if (!token) throw new Error("GUMROAD_ACCESS_TOKEN is not set");
-  const res = await fetch(`${SALES_URL}${path}?${new URLSearchParams({ ...query, access_token: token })}`, {
+  const res = await fetch(`${API}${path}?${new URLSearchParams({ ...query, access_token: token })}`, {
     cache: "no-store",
     signal: AbortSignal.timeout(5_000),
   });
@@ -62,18 +65,36 @@ async function ask(path: string, query: Record<string, string> = {}) {
   return res.json();
 }
 
+/** A sale does not always say that its subscription has ended, so the subscription is asked too. */
+async function subscriptionEnded(id: string | null): Promise<boolean> {
+  if (!id) return false;
+  const answer = await ask(`/subscribers/${encodeURIComponent(id)}`);
+  return ENDED.includes(answer?.subscriber?.status);
+}
+
 /** null when Gumroad does not know the sale. Throws when Gumroad cannot be reached. */
 export async function getSale(id: string): Promise<Sale | null> {
-  const answer = await ask(`/${encodeURIComponent(id)}`);
-  return answer?.success && answer.sale ? { ...readSale(answer.sale), id } : null;
+  const answer = await ask(`/sales/${encodeURIComponent(id)}`);
+  if (!answer?.success || !answer.sale) return null;
+  const sale = { ...readSale(answer.sale), id };
+  return { ...sale, over: sale.over || await subscriptionEnded(sale.subscriptionId) };
 }
 
 /** The biggest other purchase that still gives this person access, if any. Earlier payments for the same subscription do not count. */
 export async function findOtherSale(ended: Sale): Promise<Sale | null> {
-  const answer = await ask("", { email: ended.email });
+  const answer = await ask("/sales", { email: ended.email });
   if (!answer?.success) throw new Error("Gumroad could not list sales");
   const sales: Sale[] = (answer.sales ?? []).map(readSale);
-  return sales.filter((sale) => sale.id && sale.plan && !sale.over && sale.email === ended.email
+  const others = sales.filter((sale) => sale.id && sale.plan && !sale.over && sale.email === ended.email
     && (!sale.subscriptionId || sale.subscriptionId !== ended.subscriptionId))
-    .sort((a, b) => planRank(b.plan) - planRank(a.plan))[0] ?? null;
+    .sort((a, b) => planRank(b.plan) - planRank(a.plan));
+  const asked = new Set<string>();
+  for (const { id, subscriptionId } of others) {
+    // Every payment for one subscription gives the same answer.
+    if (asked.has(subscriptionId ?? id)) continue;
+    asked.add(subscriptionId ?? id);
+    const sale = await getSale(id);
+    if (sale && !sale.over) return sale;
+  }
+  return null;
 }

@@ -23,6 +23,8 @@ const MAX_POLYLINE_CHARS = 300_000;
 // to eat are searched once for the whole trip, because they matter less. The page asks for each group only when it is needed.
 const LONG_TRIP_MILES = 300;
 const MAX_MILES_OFF_ROUTE = 5;
+/** Longer than any drive in the US and Canada. A made-up line could otherwise use up the day's searches. */
+const MAX_LINE_MILES = 6000;
 
 const SEARCHES = {
   fuelStops: { textQuery: "truck stop with diesel", includedType: "gas_station" },
@@ -50,8 +52,9 @@ const FEW_TRUCK_STOPS = 3;
 interface TomTomPlace { poi?: { name?: string }; address?: { freeformAddress?: string }; position?: { lat: number; lon: number } }
 interface Found { name: string; address: string; mapUrl: string; at: Point }
 
-async function tomTomPlaces(points: Point[], miles: number[], group: keyof typeof TOMTOM_GROUPS, apiKey: string): Promise<Found[]> {
+async function tomTomPlaces(points: Point[], miles: number[], group: keyof typeof TOMTOM_GROUPS, apiKey: string, trial: boolean): Promise<Found[]> {
   const parts = splitRoute(points, miles, Math.ceil(miles[miles.length - 1] / TOMTOM_MILES_PER_SEARCH));
+  if (trial && !(await takeMapCalls("tomtom trial searches", parts.length))) throw new Error("The daily limit for trials is reached.");
   if (!(await takeMapCalls("tomtom searches", parts.length))) throw new Error("The daily limit is reached.");
   const pages: { results?: TomTomPlace[] }[] = await Promise.all(parts.map((part) => {
     const partMiles = milesAtPoints(part);
@@ -104,7 +107,7 @@ export async function POST(req: NextRequest) {
   const points = decodePolyline(polyline);
   const miles = milesAtPoints(points);
   const lineMiles = miles[miles.length - 1];
-  if (!(lineMiles > 0)) return NextResponse.json({ error: "A planned route is required." }, { status: 400 });
+  if (!(lineMiles > 0 && lineMiles <= MAX_LINE_MILES)) return NextResponse.json({ error: "A planned route is required." }, { status: 400 });
 
   if (kind !== "stops" && kind !== "food") return NextResponse.json({ error: "Choose which stops to find." }, { status: 400 });
   const refused = await claimTripPart(user, tripId, kind);
@@ -141,7 +144,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (MAP_SERVICE === "tomtom") {
-    const find = (group: keyof typeof TOMTOM_GROUPS) => tomTomPlaces(points, miles, group, apiKey);
+    const find = (group: keyof typeof TOMTOM_GROUPS) => tomTomPlaces(points, miles, group, apiKey, user.access.plan === "trial");
     if (kind === "food") return NextResponse.json({ foodStops: await optional(find("food")) });
     const truckStops = async () => {
       const found = await find("truckStops");

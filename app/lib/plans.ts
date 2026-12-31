@@ -14,8 +14,9 @@ export const GOOGLE_CALLS_PER_DAY = { routes: 150, places: 150 };
 /**
  * The same for TomTom. It gives 2,500 free searches a month and no card is on file, so it
  * stops answering instead of charging. This keeps one busy day from using a month of them.
+ * Free trials share 150 of the 250 searches, so the rest are always there for people who pay.
  */
-export const TOMTOM_CALLS_PER_DAY = { "tomtom routes": 300, "tomtom searches": 250 };
+export const TOMTOM_CALLS_PER_DAY = { "tomtom routes": 300, "tomtom searches": 250, "tomtom trial searches": 150 };
 
 // One trip can use 5 place searches, so free trips can take at most 100 of the 150.
 // The rest are kept for people who pay.
