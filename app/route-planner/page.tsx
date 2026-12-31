@@ -23,7 +23,7 @@ import SaveLoad from "./SaveLoad";
 import WeeklyReport from "./WeeklyReport";
 import DriverMessage, { driverText } from "./DriverMessage";
 import TruckCompare from "./TruckCompare";
-import { clock, drivingText, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planFuel, planTrip, roadStep, stopsToList, tripForecast, weatherWarning, type FuelPlan, type PlannedStop, type TripPlan } from "./tripPlan";
+import { clock, drivingText, forecastText, hoursText, loadVerdict, lookBy, mileText, needsStops, planFuel, planTrip, roadStep, stopReasons, stopsToList, tripForecast, weatherWarning, type FuelPlan, type PlannedStop, type TripPlan } from "./tripPlan";
 import TripMap from "./TripMap";
 import TruckForm from "./TruckForm";
 
@@ -356,6 +356,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
   const plan = planTrip(route, toNumber(inputs.emptyMiles), stops, zoneShift(weather));
   const fuel = planFuel(route.distanceMiles, toNumber(inputs.emptyMiles), toNumber(truck.mpg), truck.type, stops, plan);
   const listed = stopsToList(stops, plan, fuel.fills);
+  const reasons = stopReasons(plan, fuel.fills, listed.restStops, route.distanceMiles, toNumber(inputs.emptyMiles));
   const emptyReturn = route.distanceMiles * (toNumber(garage.fuelPrice) / toNumber(truck.mpg) + toNumber(truck.otherPerMile));
   const misread = [trip.pickup, trip.delivery].flatMap((typed, i) => {
     const found = route.places?.[i ? route.places.length - 1 : 0];
@@ -425,8 +426,8 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
         {tab === 3 && (
           <>
             <p className="stops-note">Stops in the order you reach them. {TOMTOM ? "You can also see them on the Map tab. Check that your truck fits and can park, and that a rest area is on your side of the road." : "Tap a name to open it in Google Maps, and check that your truck can park there."}</p>
-            <StopsCard icon={<LuFuel />} title="Fuel and truck stops" fuel stops={listed.fuelStops} />
-            <StopsCard icon={<LuBedDouble />} title="Rest areas" stops={listed.restStops} />
+            <StopsCard icon={<LuFuel />} title="Fuel and truck stops" fuel stops={listed.fuelStops} reasons={reasons} note="The highlighted stops are the ones your plan uses." />
+            <StopsCard icon={<LuBedDouble />} title="Rest areas" stops={listed.restStops} reasons={reasons} note="The highlighted ones fit your plan best, such as for a short rest between your main stops." />
             <StopsCard icon={<LuUtensils />} title={TOMTOM ? "Places to eat" : "Places to eat, rated 4 stars or more"} stops={stops.foodStops} />
           </>
         )}
@@ -462,8 +463,9 @@ function StopPick({ stop }: { stop: PlannedStop }) {
 function TripAdvice({ trip, route, plan, weather }: { trip: { pickup: string; delivery: string; equipment: string }; route: RouteInfo; plan: TripPlan; weather: Weather | null }) {
   const { leave, nights, breakStop, breaks, mph } = plan;
   const [firstNight] = leave.nights;
-  // In a trip across time zones, say whose clock the nights are in.
-  const pickupClock = leave.nights.length && zoneShift(weather) ? ", pickup time" : "";
+  // In a trip across time zones, say whose clock the nights are in. An address starts with a number, so it is not a city.
+  const city = (route.places?.[0] ?? trip.pickup).split(",")[0].trim();
+  const pickupClock = leave.nights.length && zoneShift(weather) ? ` (${/^\d/.test(city) ? "by the clock where you start" : `${city} time`})` : "";
   const slowerThanMap = route.distanceMiles / route.driveHours > mph + 1;
   const forecast = forecastLines(trip, weather, leave.arriveDay);
   const day = ["the same day", "the next day"][leave.arriveDay] ?? `${leave.arriveDay} days later`;
@@ -541,15 +543,17 @@ function WeatherCard({ title, place, point }: { title: string; place: string; po
   );
 }
 
-function StopsCard({ icon, title, stops, fuel }: { icon: React.ReactNode; title: string; stops?: Stop[] | null; fuel?: boolean }) {
+function StopsCard({ icon, title, stops, fuel, reasons, note }: { icon: React.ReactNode; title: string; stops?: Stop[] | null; fuel?: boolean; reasons?: Map<Stop, string[]>; note?: string }) {
   return (
     <section className="stop-card">
       <h3>{icon}{title}</h3>
+      {note && stops?.some((s) => reasons?.has(s)) && <p className="pick-note">{note}</p>}
       {stops?.length ? (
         <ul>{stops.map((s) => (
-          <li key={s.mapUrl || `${s.name} ${s.mile}`}>
+          <li key={s.mapUrl || `${s.name} ${s.mile}`} className={reasons?.has(s) ? "pick" : undefined}>
             <span>Mile {s.mile.toLocaleString("en-US")}</span>
-            <div>{s.mapUrl ? <a href={s.mapUrl} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}<small>{s.address}{s.truckStop === false && fuel && <> · <b>Fuel station, not a known truck stop</b></>}</small></div>
+            <div>{s.mapUrl ? <a href={s.mapUrl} target="_blank" rel="noopener noreferrer">{s.name}</a> : s.name}<small>{s.address}{s.truckStop === false && fuel && <> · <b>Fuel station, not a known truck stop</b></>}</small>
+              {reasons?.get(s)?.map((why) => <em key={why}>{why}</em>)}</div>
           </li>
         ))}</ul>
       ) : <p>{stops ? "None found close to this route." : stops === undefined ? "Looking along your route…" : "Not available right now."}</p>}

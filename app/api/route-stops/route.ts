@@ -41,8 +41,8 @@ const REST_AREA_DETOUR_SECONDS = 300;
 const MOST_STOPS = 300;
 /** How far apart the listed stops are. A very long trip gets wider gaps, so the list stays short. */
 const milesBetweenStops = (tripMiles: number) => Math.max(Math.min(100, tripMiles / 3.5), tripMiles / 18);
-/** Map services list some toll and bridge plazas as rest areas. Trucks cannot rest there. */
-const isTollPlaza = (name: string) => /\b(toll|bridge|tunnel)\b/i.test(name) && !/\b(rest|service|welcome|travel)\b/i.test(name);
+/** Map services list some toll plazas, bridges and truck scales as rest areas. */
+const isNotForRest = (name: string) => /\b(toll|bridge|tunnel|scales?|weigh)\b/i.test(name) && !/\b(rest|service|welcome|travel)\b/i.test(name);
 const TOMTOM_GROUPS = { truckStops: "7358", restAreas: "7395", fuel: "7311", food: "7315" };
 /** With fewer truck stops than this, normal fuel stations are listed too. */
 const FEW_TRUCK_STOPS = 3;
@@ -148,7 +148,7 @@ export async function POST(req: NextRequest) {
       if (found.length >= FEW_TRUCK_STOPS) return found;
       return [...found, ...await find("fuel").catch((err) => { console.error("Fuel search failed:", err); return []; })];
     };
-    const [fuelStops, restStops] = await Promise.all([optional(truckStops(), true), optional(find("restAreas").then((places) => places.filter(({ name }) => !isTruckStop(name) && !isTollPlaza(name))))]);
+    const [fuelStops, restStops] = await Promise.all([optional(truckStops(), true), optional(find("restAreas").then((places) => places.filter(({ name }) => !isTruckStop(name) && !isNotForRest(name))))]);
     return NextResponse.json({ fuelStops, restStops });
   }
 

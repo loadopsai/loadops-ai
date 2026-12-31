@@ -515,6 +515,13 @@
 .lo .stop-card + .stop-card { margin-top: 12px; }
 .lo .stop-card li { display: flex; align-items: flex-start; gap: 12px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 0.9rem; font-weight: 600; color: var(--txt2); }
 .lo .stop-card li span { flex: 0 0 86px; padding: 3px 0; border-radius: 6px; background: var(--blue-l); font-size: 0.78rem; font-weight: 700; text-align: center; color: var(--blue); }
+.lo .stop-card li.pick { margin-inline: -10px; padding-inline: 10px; border-top-color: transparent; border-radius: 10px; background: var(--green-l); box-shadow: inset 0 0 0 1px var(--green-m); color: var(--txt); }
+.lo .stop-card li.pick + li { border-top-color: transparent; }
+.lo .stop-card li.pick + li.pick { margin-top: 6px; }
+.lo .stop-card li.pick span { background: var(--green-d); color: #fff; }
+.lo .stop-card li.pick small { color: var(--txt3); }
+.lo .stop-card li em { display: inline-block; margin: 6px 6px 0 0; padding: 1px 9px; border-radius: 20px; background: var(--green-d); font-size: 0.72rem; font-style: normal; font-weight: 700; line-height: 1.7; color: #fff; }
+.lo .stop-card .pick-note { margin-bottom: 10px; color: var(--txt3); }
 .lo .stop-card li a { color: inherit; text-decoration: underline; text-decoration-color: var(--border2); text-underline-offset: 3px; }
 .lo .stop-card li a:hover { color: var(--blue); }
 .lo .stop-card li small { display: block; font-size: 0.8rem; font-weight: 500; color: var(--txt4); }

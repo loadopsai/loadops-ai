@@ -12,9 +12,9 @@ const MAX_DRIVE_HOURS = 11;
 const BREAK_AFTER_HOURS = 8;
 const NIGHT_HOURS = 10;
 const BREAK_HOURS = 0.5;
-// After a night's rest, a driver sets off between 4 AM and 10 PM.
+// After a night's rest, a driver sets off between 4 AM and 8 PM.
 const SET_OFF_FROM = 4;
-const SET_OFF_UNTIL = 22;
+const SET_OFF_UNTIL = 20;
 // How much an hour of extra waiting counts when start times are compared.
 const WAIT_COST = 0.2;
 
@@ -178,6 +178,28 @@ export function stopsToList(stops: Stops, { nights, breaks }: TripPlan, fuel: Fu
   const named = [...[...nights, ...breaks].map((s) => s.place), ...fuel.map((s) => s.place)];
   const list = (all: Stop[] | null | undefined) => all?.filter((s) => s.main !== false || named.includes(s)) ?? all;
   return { ...stops, fuelStops: list(stops.fuelStops), restStops: list(stops.restStops) };
+}
+
+// A drive this long between two main stops is worth a short rest on the way.
+const SHORT_REST_HOURS = 3;
+
+/** Why the plan recommends a stop, such as "Night 1" or "Fill up", for marking it in the lists. */
+export function stopReasons({ nights, breaks, mph }: TripPlan, fuel: FuelStop[], restStops: Stop[] | null | undefined, tripMiles: number, emptyMiles: number): Map<Stop, string[]> {
+  const reasons = new Map<Stop, string[]>();
+  const add = (stop: Stop | null | undefined, why: string) => { if (stop) reasons.set(stop, [...(reasons.get(stop) ?? []), why]); };
+  nights.forEach((s, i) => add(s.place, nights.length > 1 ? `Night ${i + 1}` : "Night stop"));
+  breaks.forEach((s) => add(s.place, nights.length ? `Day ${s.day} break` : "30-minute break"));
+  fuel.forEach((s) => add(s.place, "Fill up"));
+
+  // Between two main stops, the rest area closest to halfway, if it is not right next to one of them.
+  const main = [-emptyMiles, ...[...nights, ...breaks].map((s) => s.mile).sort((a, b) => a - b), tripMiles];
+  main.slice(1).forEach((to, i) => {
+    const from = main[i], long = to - from, middle = from + long / 2;
+    if (long < SHORT_REST_HOURS * mph) return;
+    const near = (restStops ?? []).filter((s) => !reasons.has(s) && Math.abs(s.mile - middle) <= long / 4);
+    if (near.length) add(near.reduce((best, s) => (Math.abs(s.mile - middle) < Math.abs(best.mile - middle) ? s : best)), "Short rest");
+  });
+  return reasons;
 }
 
 /** A short trip has no night or break to place, so it needs no stops until they are asked for. */
