@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Policy, { Detail, Items, Support } from "@/app/component/site/Policy";
+import Policy, { Items, Support } from "@/app/component/site/Policy";
 import { PAID_TRIPS_DAYS, PAID_TRIPS_PER_DAY, PLANS, REFUND_DAYS, SOLO_TRUCK_CHANGE_DAYS, SOLO_TRUCK_CHANGES, TRIAL_DAYS, TRIAL_TRIPS } from "@/app/lib/plans";
 
 export const metadata: Metadata = { title: "Terms of Service", description: "The rules for using the LoadOps AI route planner." };
@@ -12,7 +12,7 @@ export default function TermsOfService() {
       intro="The agreement between you and us when you use the route planner."
       summary="The planner gives estimates to help you choose and plan a load. It is not a truck GPS. You decide which loads to take and how to drive safely and legally. These terms also limit what we owe you and say how disputes are settled, so please read them."
       sections={[
-        { id: "agreement", title: "This agreement", body: <p>These terms are between you and <Detail of="legalName" /> (&quot;LoadOps AI&quot;, &quot;we&quot;). By creating an account or using the planner, you agree to them. If you do not agree, please do not use it. If you use it for a company, you confirm that you may agree for that company.</p> },
+        { id: "agreement", title: "This agreement", body: <p>These terms are between you and LoadOps AI (&quot;we&quot;). You can reach us at <Support />. By creating an account or using the planner, you agree to them. If you do not agree, please do not use it. If you use it for a company, you confirm that you may agree for that company.</p> },
         { id: "who", title: "Who can use it", body: <p>You must be 18 or older and able to make a binding agreement. The planner is made for trucking in the United States. Give us a correct email address, keep your password private, and tell us if someone else uses your account.</p> },
         { id: "planner", title: "What the planner does", body: (
           <>

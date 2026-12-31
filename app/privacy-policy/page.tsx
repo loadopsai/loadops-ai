@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Policy, { Detail, Items, Support } from "@/app/component/site/Policy";
+import Policy, { Items, Support } from "@/app/component/site/Policy";
 
 export const metadata: Metadata = { title: "Privacy Policy", description: "What LoadOps AI collects, why, and who receives it." };
 
@@ -13,7 +13,7 @@ export default function PrivacyPolicy() {
       intro="What we collect, why we need it, and who receives it."
       summary="We do not sell your personal information for money. To plan a trip, we send the trip details to the companies listed below, without your name or email. We also use the Meta Pixel, which tells Meta about visits and sign-ups on our site."
       sections={[
-        { id: "who", title: "Who we are", body: <p>LoadOps AI is run by <Detail of="legalName" />. This policy covers loadopsai.co and the route planner. For anything about your data, email <Support />.</p> },
+        { id: "who", title: "Who we are", body: <p>LoadOps AI runs loadopsai.co and the route planner, and this policy covers both. For anything about your data, email <Support />.</p> },
         { id: "collect", title: "What we collect", body: (
           <Items>{[
             <><b>Your account.</b> Your email, your password in a scrambled form that we cannot read, whether you are a driver, carrier or dispatcher, and when you joined.</>,

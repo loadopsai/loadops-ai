@@ -1,14 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { COMPANY, SUPPORT_EMAIL } from "@/app/lib/company";
+import { POLICY_DATE, SUPPORT_EMAIL } from "@/app/lib/company";
 
 export interface PolicySection { id: string; title: string; body: ReactNode }
-
-/** A company detail, or a marked gap when it has not been filled in yet. */
-export function Detail({ of }: { of: keyof typeof COMPANY }) {
-  const gap = { legalName: "Add: business or owner name", policyDate: "Add: date these go live" };
-  return COMPANY[of] || <mark className="policy-gap">[{gap[of]}]</mark>;
-}
 
 export const Support = () => <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>;
 
@@ -23,7 +17,7 @@ export default function Policy({ title, intro, summary, sections }: { title: Rea
         <div className="eyebrow">Legal</div>
         <h1>{title}</h1>
         <p className="hero-sub">{intro}</p>
-        <div className="policy-date">Last updated: <Detail of="policyDate" /></div>
+        <div className="policy-date">Last updated: {POLICY_DATE || <mark className="policy-gap">[Add: date these go live]</mark>}</div>
       </section>
       <div className="policy-layout">
         <nav className="policy-toc" aria-label="On this page">
