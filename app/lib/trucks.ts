@@ -1,15 +1,20 @@
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import { SIZE_FIELDS, type SizeText } from "./truckSize";
 
 export const TRUCK_TYPES = ["Dry Van", "Reefer", "Flatbed", "Step Deck", "Box Truck", "Sprinter/Cargo Van", "HotShot", "Tanker", "Power Only"];
 export const MAX_TRUCKS = 5;
 
-export interface Truck { id: string; name: string; type: string; mpg: string; otherPerMile: string }
+export interface Truck { id: string; name: string; type: string; mpg: string; otherPerMile: string; /** Only what the driver typed. */ size?: SizeText }
 /** What we save for each person: their trucks and the fuel price they pay. */
 export interface Garage { fuelPrice: string; trucks: Truck[] }
 
 const OLD_KEY = "loadops-truck";
 const text = (value: unknown, fallback: string) => (typeof value === "string" ? value.slice(0, 40) : fallback);
+
+function readTypedSize(saved: SizeText | undefined): SizeText {
+  return Object.fromEntries(SIZE_FIELDS.flatMap((key) => (text(saved?.[key], "") ? [[key, text(saved?.[key], "")]] : [])));
+}
 
 /** Fills the gaps with starting numbers, which drivers replace with their own. */
 export function makeTruck(number: number, from: Partial<Truck> = {}): Truck {
@@ -19,6 +24,7 @@ export function makeTruck(number: number, from: Partial<Truck> = {}): Truck {
     type: TRUCK_TYPES.includes(from.type ?? "") ? from.type! : TRUCK_TYPES[0],
     mpg: text(from.mpg, "6.5"),
     otherPerMile: text(from.otherPerMile, "0.95"),
+    size: readTypedSize(from.size),
   };
 }
 

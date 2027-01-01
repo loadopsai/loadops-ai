@@ -11,7 +11,7 @@ export const FAQ = {
   },
   gps: {
     q: "Does it replace my truck GPS?",
-    a: "No. Use it to choose and plan the load, then drive with your truck GPS. Routes are for a common truck size, not your exact truck, and road limits can be missing.",
+    a: "No. Use it to choose and plan the load, then drive with your truck GPS. Routes use the truck size you enter, or a common size if you leave it empty, but road limits can be missing or out of date.",
   },
   refund: {
     q: "Can I get my money back?",

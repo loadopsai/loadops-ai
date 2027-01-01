@@ -18,7 +18,7 @@ export default function PrivacyPolicy() {
           <Items>{[
             <><b>Your account.</b> Your email, your password in a scrambled form that we cannot read, whether you are a driver, carrier or dispatcher, and when you joined.</>,
             <><b>Your trips.</b> Pickup, delivery, truck type, weight and what the load pays. We use these to make your plan. We save them to your account only when you press Save This Load. We also keep the time of each planned trip and your email, to count free trips and stop misuse. Our server records may hold the pickup and delivery places for a short time.</>,
-            <><b>Your trucks.</b> The name, type, miles per gallon, fuel price and cost per mile you enter. We save them in your account.</>,
+            <><b>Your trucks.</b> The name, type, size, full weight, miles per gallon, fuel price and cost per mile you enter. We save them in your account.</>,
             <><b>Your plan.</b> Which plan you have, when it ends and the Gumroad sale number. We never see or keep your card number.</>,
             <><b>Your messages.</b> Your name, email and message when you write to us.</>,
             <><b>Technical details.</b> Your IP address, browser and the pages you open, which reach our hosting company and the services that load on our pages.</>,

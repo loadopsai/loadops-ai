@@ -14,6 +14,7 @@ import { PAID_TRIPS_DAYS, PLANS, TRIAL_TRIPS } from "@/app/lib/plans";
 import { supabase } from "@/app/lib/supabase";
 import { readGarage, saveGarage, TRUCK_TYPES, type Garage, type Truck } from "@/app/lib/trucks";
 import type { User } from "@supabase/supabase-js";
+import { COMMON_MAX_HEIGHT_IN, sameSize, sizeOf, sizeProblem, sizeText, type TruckSize } from "@/app/lib/truckSize";
 import { usePlan } from "@/app/lib/usePlan";
 import { buildAdvicePrompt, readAdvice, type LiveData, type RouteInfo, type Stop, type Stops, type Traffic, type Weather, type WeatherPoint } from "./advice";
 import { loadPoints } from "./loadPoints";
@@ -32,7 +33,7 @@ const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight:
 
 type Trip = typeof START_TRIP;
 interface Result {
-  trip: Trip & { equipment: string; truckName: string };
+  trip: Trip & { equipment: string; truckName: string; /** null for a van. */ size: TruckSize | null };
   live: LiveData;
   /** The planned trip that paid lookups are counted against. */
   tripId: string | null;
@@ -56,9 +57,10 @@ const TOMTOM = MAP_SERVICE === "tomtom";
 // Changing only the money, weight or truck keeps the route on screen, so it does not use up another trip.
 const REUSE_FOR_MS = 30 * 60 * 1000;
 const samePlace = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-// With TomTom, a truck and a van can need different roads.
-const canReuse = (old: Result, trip: Trip, truckType: string) =>
-  (!TOMTOM || vehicleFor(old.trip.equipment) === vehicleFor(truckType)) &&
+// With TomTom, trucks of another size can need different roads.
+const sameRoad = (old: Result, size: TruckSize | null) => !TOMTOM || sameSize(old.trip.size, size);
+const canReuse = (old: Result, trip: Trip, size: TruckSize | null) =>
+  sameRoad(old, size) &&
   samePlace(old.trip.pickup, trip.pickup) && samePlace(old.trip.delivery, trip.delivery) && Date.now() - old.plannedAt < REUSE_FOR_MS;
 
 const VIEWS = [["plan", LuMap, "Plan a trip"], ["loads", LuBookmark, "My loads"], ["week", LuChartColumn, "Weekly report"]] as const;
@@ -196,15 +198,19 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
     current.current = run;
     setError(null);
     setAdvice(null);
-    const planned = { ...trip, equipment: truck.type, truckName: truck.name };
+    const size = sizeOf(truck.type, truck.size);
+    const planned = { ...trip, equipment: truck.type, truckName: truck.name, size };
 
     try {
       for (const place of [trip.pickup, trip.delivery]) {
         const state = onlyState(place);
         if (state) throw new PlannerError(askForCity(state));
       }
+      const problem = TOMTOM && size && sizeProblem(size);
+      if (problem) throw new PlannerError(problem);
+      if (TOMTOM && size && toNumber(trip.weight) >= size.weightLbs) throw new PlannerError("This load weighs as much as your whole loaded truck. Check the load weight, and the full weight under Your truck.");
       let next: Result;
-      if (result && canReuse(result, trip, truck.type)) {
+      if (result && canReuse(result, trip, size)) {
         const sameTruck = result.trip.truckName === truck.name && result.trip.equipment === truck.type;
         if (!hasFleet && !sameTruck) await callPlanner("/api/solo-truck", { truck: { name: truck.name, type: truck.type } }, run.signal);
         next = { ...result, trip: planned };
@@ -231,7 +237,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
       return null;
     });
 
-    const { tripId, tripsLeft, ...route } = await callPlanner<RouteInfo & { tripId: string | null; tripsLeft: number | null }>("/api/google-route", { origin: pickup, destination: delivery, truck: { name: planned.truckName, type: planned.equipment } }, signal);
+    const { tripId, tripsLeft, ...route } = await callPlanner<RouteInfo & { tripId: string | null; tripsLeft: number | null }>("/api/google-route", { origin: pickup, destination: delivery, truck: { name: planned.truckName, type: planned.equipment, size: TOMTOM ? planned.size : undefined } }, signal);
     setTripsLeft(tripsLeft);
     const plannedAt = Date.now();
     const { origin } = route;
@@ -293,7 +299,7 @@ function Planner({ user, hasFleet, trialEndsAt }: { user: User; hasFleet: boolea
             <legend>The load</legend>
             <label className="field full"><span><LuMapPin aria-hidden="true" />Pickup</span><input required minLength={3} placeholder="Dallas, TX" {...field("pickup")} /></label>
             <label className="field full"><span><LuFlag aria-hidden="true" />Delivery</span><input required minLength={3} placeholder="Atlanta, GA" {...field("delivery")} /></label>
-            <label className="field">Truck type<select value={truck.type} onChange={(e) => changeTruck({ type: e.target.value })}>{TRUCK_TYPES.map((x) => <option key={x}>{x}</option>)}</select></label>
+            <label className="field">Truck type<select value={truck.type} onChange={(e) => changeTruck({ type: e.target.value, ...(vehicleFor(e.target.value) !== vehicleFor(truck.type) && { size: {} }) })}>{TRUCK_TYPES.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="field">Weight (lbs)<input {...number} placeholder="44000" {...field("weight")} /></label>
             <label className="field">Load pays ($)<input required {...number} placeholder="2400" {...field("rate")} /></label>
             <label className="field">Fuel budget ($)<input {...number} placeholder="800" {...field("fuelBudget")} /></label>
@@ -387,9 +393,12 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
         {TABS.map(([Icon, name], i) => <button key={name} type="button" role="tab" aria-selected={tab === i} aria-controls="trip-panel" onClick={() => setTab(i)}><Icon aria-hidden="true" />{name}{i >= FLEET_TABS && !hasFleet && <LuLock aria-label="Fleet plan" className="tab-lock" />}</button>)}
       </div>
       <div className="rp-body" id="trip-panel" role="tabpanel">
+        {!sameRoad(result, sizeOf(truck.type, truck.size)) && <Info icon={<LuTruck />} title="This route is for another truck size" tone="red">It was planned for {trip.size ? `a truck ${sizeText(trip.size)}` : "a van"}. Press Plan This Trip to find the road for {truck.name || "this truck"}. That uses one trip.</Info>}
         {tab === 0 && (
           <>
             {misread.length > 0 && <Info icon={<LuMapPin />} title="Check your places" tone="amber">{misread.join(" ")} If that is wrong, add the city, state or ZIP code and plan again.</Info>}
+            {TOMTOM && trip.size && trip.size.heightIn > COMMON_MAX_HEIGHT_IN && <Info icon={<LuTruck />} title="Check the height rules" tone="amber">Many states, including Georgia, do not allow trucks over 13 ft 6 in without a permit. Check the rules for every state on your route.</Info>}
+            {TOMTOM && <p className="stops-note">{trip.size ? `Route for a truck ${sizeText(trip.size)}. If yours is different, change it under Your truck.` : "Route for a van, planned like a car. Check height signs if your van is tall."}</p>}
             <div className="metrics">
               <Metric icon={<LuRuler />} value={`${route.distanceMiles.toLocaleString("en-US")} mi`} label="Loaded miles" />
               <Metric icon={<LuClock />} value={drivingText(plan)} label="Estimated drive time" />
