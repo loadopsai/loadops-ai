@@ -35,7 +35,7 @@ const START_TRIP = { pickup: "", delivery: "", rate: "", emptyMiles: "", weight:
 
 type Trip = typeof START_TRIP;
 interface Result {
-  trip: Trip & { equipment: string; truckName: string; /** null for a van. */ size: TruckSize | null };
+  trip: Trip & { equipment: string; truckName: string; /** null for a van. */ size: TruckSize | null; /** A trip inside Canada may use roads in the United States. */ crossBorder: boolean };
   live: LiveData;
   /** The planned trip that paid lookups are counted against. */
   tripId: string | null;
@@ -61,8 +61,11 @@ const REUSE_FOR_MS = 30 * 60 * 1000;
 const samePlace = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 // With TomTom, trucks of another size can need different roads.
 const sameRoad = (old: Result, size: TruckSize | null) => !TOMTOM || sameSize(old.trip.size, size);
-const canReuse = (old: Result, trip: Trip, size: TruckSize | null) =>
-  sameRoad(old, size) &&
+// The choice changes only trips inside Canada, and a road that already stays in Canada suits a "no" too.
+const sameBorder = ({ trip, live: { route } }: Result, crossBorder: boolean) =>
+  !TOMTOM || !route.insideCanada || trip.crossBorder === crossBorder || (!crossBorder && route.countries?.length === 1);
+const canReuse = (old: Result, trip: Trip, size: TruckSize | null, crossBorder: boolean) =>
+  sameRoad(old, size) && sameBorder(old, crossBorder) &&
   samePlace(old.trip.pickup, trip.pickup) && samePlace(old.trip.delivery, trip.delivery) && Date.now() - old.plannedAt < REUSE_FOR_MS;
 
 const VIEWS = [["plan", LuMap, "Plan a trip"], ["loads", LuBookmark, "My loads"], ["week", LuChartColumn, "Weekly report"]] as const;
@@ -176,6 +179,7 @@ function PlannerForCountry(props: PlannerProps) {
 function Planner({ hasFleet, trialEndsAt, start, onGarage, children }: PlannerProps & { start: Garage; onGarage: (garage: Garage) => void; children: React.ReactNode }) {
   const country = useCountry();
   const [trip, setTrip] = useState(START_TRIP);
+  const [crossBorder, setCrossBorder] = useState(false);
   const [garage, setGarage] = useState(start);
   const [truckId, setTruckId] = useState(garage.trucks[0].id);
   const [saveNote, setSaveNote] = useState("");
@@ -237,7 +241,7 @@ function Planner({ hasFleet, trialEndsAt, start, onGarage, children }: PlannerPr
     setError(null);
     setAdvice(null);
     const size = sizeOf(truck.type, truck.size, country);
-    const planned = { ...trip, equipment: truck.type, truckName: truck.name, size };
+    const planned = { ...trip, equipment: truck.type, truckName: truck.name, size, crossBorder };
 
     try {
       for (const place of [trip.pickup, trip.delivery]) {
@@ -248,7 +252,7 @@ function Planner({ hasFleet, trialEndsAt, start, onGarage, children }: PlannerPr
       if (problem) throw new PlannerError(problem);
       if (TOMTOM && size && typedLbs(country, trip.weight) >= size.weightLbs) throw new PlannerError("This load weighs as much as your whole loaded truck. Check the load weight, and the full weight under Your truck.");
       let next: Result;
-      if (result && canReuse(result, trip, size)) {
+      if (result && canReuse(result, trip, size, crossBorder)) {
         const sameTruck = result.trip.truckName === truck.name && result.trip.equipment === truck.type;
         if (!hasFleet && !sameTruck) await callPlanner("/api/solo-truck", { truck: { name: truck.name, type: truck.type } }, run.signal);
         next = { ...result, trip: planned };
@@ -275,7 +279,7 @@ function Planner({ hasFleet, trialEndsAt, start, onGarage, children }: PlannerPr
       return null;
     });
 
-    const { tripId, tripsLeft, ...route } = await callPlanner<RouteInfo & { tripId: string | null; tripsLeft: number | null }>("/api/google-route", { origin: pickup, destination: delivery, truck: { name: planned.truckName, type: planned.equipment, size: TOMTOM ? planned.size : undefined } }, signal);
+    const { tripId, tripsLeft, ...route } = await callPlanner<RouteInfo & { tripId: string | null; tripsLeft: number | null }>("/api/google-route", { origin: pickup, destination: delivery, crossBorder: planned.crossBorder, truck: { name: planned.truckName, type: planned.equipment, size: TOMTOM ? planned.size : undefined } }, signal);
     setTripsLeft(tripsLeft);
     const plannedAt = Date.now();
     const { origin } = route;
@@ -344,6 +348,7 @@ function Planner({ hasFleet, trialEndsAt, start, onGarage, children }: PlannerPr
             <label className="field">Fuel budget ($)<input {...number} placeholder="800" {...field("fuelBudget")} /></label>
             <label className="field">Empty {distances(country)}<input {...number} placeholder="0" {...field("emptyMiles")} /></label>
             <label className="field">Tolls ($)<input {...number} placeholder="0" {...field("tolls")} /></label>
+            {TOMTOM && country.code === "CA" && <label className="check full"><input type="checkbox" checked={crossBorder} onChange={(e) => setCrossBorder(e.target.checked)} /><span>Allow US roads on trips inside Canada. They can be faster, but you need the papers to cross the border.</span></label>}
           </fieldset>
           <TruckForm garage={garage} truck={truck} hasFleet={hasFleet} saveNote={saveNote} onPick={setTruckId} onChange={changeGarage} />
           <div className="rp-foot">
@@ -366,7 +371,7 @@ function Planner({ hasFleet, trialEndsAt, start, onGarage, children }: PlannerPr
             {busy ? (
               <div className="rp-empty"><div className="spinner" /><p>Getting your route, weather and stops…</p></div>
             ) : result ? (
-              <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} truck={truck} garage={garage} hasFleet={hasFleet} onPickTruck={setTruckId} advice={advice} onShowStops={showStops} onOpenLoads={() => { setView("loads"); window.scrollTo({ top: 0 }); }} />
+              <Results key={`${result.trip.pickup}|${result.trip.delivery}`} result={result} inputs={trip} crossBorder={crossBorder} truck={truck} garage={garage} hasFleet={hasFleet} onPickTruck={setTruckId} advice={advice} onShowStops={showStops} onOpenLoads={() => { setView("loads"); window.scrollTo({ top: 0 }); }} />
             ) : (
               <div className="rp-empty"><div className="tile" aria-hidden="true"><LuMap /></div><p>Enter your pickup, delivery and what the load pays. Your full trip plan will show here.</p></div>
             )}
@@ -384,6 +389,7 @@ const MAP_TAB = 1, STOPS_TAB = 3, DRIVER_TAB = 6;
 interface ResultsProps {
   result: Result;
   inputs: Trip;
+  crossBorder: boolean;
   truck: Truck;
   garage: Garage;
   hasFleet: boolean;
@@ -393,7 +399,7 @@ interface ResultsProps {
   onOpenLoads: () => void;
 }
 
-function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck, onShowStops, onOpenLoads }: ResultsProps) {
+function Results({ result, inputs, crossBorder, truck, garage, hasFleet, advice, onPickTruck, onShowStops, onOpenLoads }: ResultsProps) {
   const country = useCountry();
   const [tab, setTab] = useState(0);
   const { trip, live: { route, weather, stops, traffic } } = result;
@@ -436,10 +442,11 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
       </div>
       <div className="rp-body" id="trip-panel" role="tabpanel">
         {!sameRoad(result, sizeOf(truck.type, truck.size, country)) && <Info icon={<LuTruck />} title="This route is for another truck size" tone="red">It was planned for {trip.size ? `a truck ${sizeText(trip.size, country)}` : "a van"}. Press Plan This Trip to find the road for {truck.name || "this truck"}. That uses one trip.</Info>}
+        {!sameBorder(result, crossBorder) && <Info icon={<LuMilestone />} title="This route is for your other choice" tone="red">It was planned {trip.crossBorder ? "with" : "without"} US roads allowed. Press Plan This Trip to find the road again. That uses one trip.</Info>}
         {tab === 0 && (
           <>
             {misread.length > 0 && <Info icon={<LuMapPin />} title="Check your places" tone="amber">{misread.join(" ")} If that is wrong, add the city, {country.code === "US" ? "state or ZIP" : "province or postal"} code and plan again.</Info>}
-            {route.countries?.length === 2 && <Info icon={<LuMilestone />} title="This trip crosses the border" tone="amber">The road uses both Canada and the United States, so your plan uses the stricter US driving hours. Check that you, your truck and the load have the papers to cross.</Info>}
+            {route.countries?.length === 2 && <Info icon={<LuMilestone />} title="This trip crosses the border" tone="amber">{route.insideCanada && !trip.crossBorder ? "We found no road that stays in Canada. This one also uses the United States" : "The road uses both Canada and the United States"}, so your plan uses the stricter US driving hours. Check that you, your truck and the load have the papers to cross.</Info>}
             {TOMTOM && tooTall && <Info icon={<LuTruck />} title="Check the height rules" tone="amber">{tooTall}</Info>}
             {TOMTOM && <p className="stops-note">{trip.size ? `Route for a truck ${sizeText(trip.size, country)}. If yours is different, change it under Your truck.` : "Route for a van, planned like a car. Check height signs if your van is tall."}</p>}
             <div className="metrics">

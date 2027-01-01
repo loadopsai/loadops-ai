@@ -9,6 +9,8 @@ export interface RouteInfo {
   places?: string[];
   /** The countries the trip goes through, such as "US". A trip that starts and ends in the United States is not checked for others. */
   countries?: string[];
+  /** The trip starts and ends in Canada. */
+  insideCanada?: boolean;
   /** Miles on toll roads. Missing when the map service did not say. */
   tollMiles?: number;
   mapPass?: string;

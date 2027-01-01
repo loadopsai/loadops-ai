@@ -59,6 +59,8 @@ interface RouteResult {
   places?:            string[];
   /** The countries of every place on the trip, and of the road when a place is in Canada. Missing when the service did not say. */
   countries?:         string[];
+  /** Every place on the trip is in Canada. */
+  insideCanada?:      boolean;
   /** Miles on toll roads. Missing when the service did not say. */
   tollMiles?:         number;
   /** Lets the browser load our TomTom map. */
@@ -110,6 +112,8 @@ interface RequestBody {
   ratePerMile?:   number;
   avoidTolls?:    boolean;
   avoidHighways?: boolean;
+  /** A trip inside Canada may use roads in the United States. */
+  crossBorder?:   boolean;
   truckMpg?:      number;
   dieselPricePerGallon?: number;
 }
@@ -299,11 +303,12 @@ interface FoundRoute {
   vehicle: "truck" | "car";
   places?: string[];
   countries?: string[];
+  insideCanada?: boolean;
   tollMiles?: number;
   mapPass?: string;
   alternatives?: AlternativeRoute[];
 }
-type Wanted = Pick<RequestBody, "origin" | "destination" | "truck"> & { size: TruckSize | null; waypoints: string[]; avoidTolls: boolean; avoidHighways: boolean };
+type Wanted = Pick<RequestBody, "origin" | "destination" | "truck"> & { size: TruckSize | null; waypoints: string[]; avoidTolls: boolean; avoidHighways: boolean; crossBorder: boolean };
 
 const NOT_FOUND = "We could not find that pickup or delivery. Check the city and state.";
 const NO_ROUTE = "No route found between these locations. Check addresses and try again.";
@@ -344,7 +349,7 @@ async function askGoogleForRoute({ origin, destination, waypoints, avoidTolls, a
   };
 }
 
-async function askTomTomForRoute({ origin, destination, truck, size, waypoints, avoidTolls, avoidHighways }: Wanted, apiKey: string): Promise<FoundRoute> {
+async function askTomTomForRoute({ origin, destination, truck, size, waypoints, avoidTolls, avoidHighways, crossBorder }: Wanted, apiKey: string): Promise<FoundRoute> {
   // Every place on the way is one more lookup, so it counts as one more route.
   if (!(await takeMapCalls("tomtom routes", 1 + waypoints.length))) throw new HttpError(429, DAY_LIMIT);
   try {
@@ -357,11 +362,23 @@ async function askTomTomForRoute({ origin, destination, truck, size, waypoints, 
       return place;
     });
     const avoid = [avoidTolls && "tollRoads", avoidHighways && "motorways"].filter((x) => x !== false);
-    const route = await findRoute(places.map((place) => place.at), size, avoid, apiKey, places.some((place) => place.country === "CA"));
+    const insideCanada = places.every((place) => place.country === "CA");
+    const find = (without: string[]) => findRoute(places.map((place) => place.at), size, without, apiKey, places.some((place) => place.country === "CA"));
+    let route;
+    if (insideCanada && !crossBorder) {
+      route = await find([...avoid, "borderCrossings"]).catch((err) => {
+        if (!(err instanceof TomTomError) || err.status === 429) throw err;
+        console.warn("No route that stays in Canada:", err.message);
+        return null;
+      });
+      // A few places, such as Campobello Island, have no road that stays in Canada. The planner says so when the road crosses.
+      if (!route && !(await takeMapCalls("tomtom routes", 1))) throw new HttpError(429, DAY_LIMIT);
+    }
+    route ??= await find(avoid);
     if (!route) throw new HttpError(404, size ? NO_TRUCK_ROUTE : NO_ROUTE);
     const [start, end] = [places[0], places[places.length - 1]].map(({ at: [latitude, longitude] }) => ({ latitude, longitude }));
     const countries = places.every((place) => place.country) ? [...new Set([...places.map((place) => place.country!), ...route.countries])] : undefined;
-    return { ...route, countries, start, end, vehicle: vehicleFor(truck?.type) === "car" ? "car" : "truck", places: places.map((place) => place.name), mapPass: makeMapPass(apiKey) };
+    return { ...route, countries, insideCanada, start, end, vehicle: vehicleFor(truck?.type) === "car" ? "car" : "truck", places: places.map((place) => place.name), mapPass: makeMapPass(apiKey) };
   } catch (err) {
     if (!(err instanceof TomTomError)) throw err;
     console.error("Route:", err.message);
@@ -398,6 +415,7 @@ export async function POST(req: NextRequest) {
       ratePerMile,
       avoidTolls    = false,
       avoidHighways = false,
+      crossBorder   = false,
       truckMpg,
       dieselPricePerGallon,
     } = body;
@@ -446,7 +464,7 @@ export async function POST(req: NextRequest) {
 
     // ── Find the route ────────────────────────────────────────────────────────
     const findIt = MAP_SERVICE === "tomtom" ? askTomTomForRoute : askGoogleForRoute;
-    const found = await findIt({ origin, destination, truck: body.truck, size: sized.size, waypoints, avoidTolls, avoidHighways }, apiKey);
+    const found = await findIt({ origin, destination, truck: body.truck, size: sized.size, waypoints, avoidTolls, avoidHighways, crossBorder }, apiKey);
     const distMiles  = Math.round(found.meters / 1609.34);
     const driveHours = Math.round((found.seconds / 3600) * 10) / 10;
 
@@ -469,6 +487,7 @@ export async function POST(req: NextRequest) {
       vehicle: found.vehicle,
       places: found.places,
       countries: found.countries,
+      insideCanada: found.insideCanada,
       tollMiles: found.tollMiles,
       mapPass: found.mapPass,
 
