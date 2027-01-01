@@ -4,6 +4,8 @@ import { useState } from "react";
 import { LuLock, LuPlus, LuTruck } from "react-icons/lu";
 import { SOLO_TRUCK_CHANGE_DAYS, SOLO_TRUCK_CHANGES } from "@/app/lib/plans";
 import { makeTruck, MAX_TRUCKS, type Garage, type Truck } from "@/app/lib/trucks";
+import { MAP_SERVICE } from "@/app/lib/mapService";
+import { usualSize, type SizeText } from "@/app/lib/truckSize";
 import FleetOnly from "./FleetOnly";
 
 const NUMBER = { type: "number", inputMode: "decimal", min: "0", step: "any" } as const;
@@ -24,6 +26,11 @@ export default function TruckForm({ garage, truck, hasFleet, saveNote, onPick, o
   const hidden = hasFleet ? 0 : trucks.length - 1;
 
   const change = (part: Partial<Truck>) => onChange({ ...garage, trucks: trucks.map((t) => (t.id === truck.id ? { ...t, ...part } : t)) });
+  const usual = MAP_SERVICE === "tomtom" ? usualSize(truck.type) : null;
+  const size = (key: keyof SizeText, usually: number) => ({
+    ...NUMBER, placeholder: String(usually), value: truck.size?.[key] ?? "",
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => change({ size: { ...truck.size, [key]: e.target.value } }),
+  });
   const add = () => {
     if (!hasFleet) { setShowFleet(!showFleet); return; }
     let number = trucks.length + 1;
@@ -58,6 +65,18 @@ export default function TruckForm({ garage, truck, hasFleet, saveNote, onPick, o
       <label className="field">Miles / gallon<input required {...NUMBER} value={truck.mpg} onChange={(e) => change({ mpg: e.target.value })} /></label>
       <label className="field">Fuel price ($)<input required {...NUMBER} value={garage.fuelPrice} onChange={(e) => onChange({ ...garage, fuelPrice: e.target.value })} /></label>
       <label className="field full">Other costs per mile ($)<input required {...NUMBER} value={truck.otherPerMile} onChange={(e) => change({ otherPerMile: e.target.value })} /><small>Insurance, truck payment, repairs and your pay.</small></label>
+      {usual && (
+        <>
+          <p className="full size-note"><b>Truck size</b>The route uses this to avoid low bridges and weight limits it knows about. Measure with the trailer. Empty boxes use the usual size shown in gray.</p>
+          <label className="field">Height (ft)<input {...size("heightFt", Math.floor(usual.heightIn / 12))} /></label>
+          <label className="field">Plus inches<input {...size("heightIn", truck.size?.heightFt ? 0 : usual.heightIn % 12)} max="11.9" /></label>
+          <label className="field">Length (ft)<input {...size("lengthFt", usual.lengthFt)} /></label>
+          <label className="field">Width (in)<input {...size("widthIn", usual.widthIn)} /></label>
+          <label className="field">Full weight (lbs)<input {...size("weightLbs", usual.weightLbs)} /></label>
+          <label className="field">Axles<input {...size("axles", usual.axles)} step="1" /></label>
+          <p className="full size-note">Full weight is the most your truck, trailer and load weigh together.</p>
+        </>
+      )}
       <div className="full trucks-foot">
         <span role="status">{saveNote}</span>
         {hasFleet && trucks.length > 1 && <button type="button" onClick={remove}>Remove {truck.name || "this truck"}</button>}

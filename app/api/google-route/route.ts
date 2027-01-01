@@ -4,6 +4,7 @@ import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 import { takeMapCalls } from "@/app/lib/server/googleCalls";
 import { MAP_SERVICE, vehicleFor } from "@/app/lib/mapService";
 import { findPlace, findRoute, makeMapPass, TomTomError } from "@/app/lib/server/tomtom";
+import { readSize, type TruckSize } from "@/app/lib/truckSize";
 import { checkSoloTruck } from "@/app/lib/server/soloTruck";
 import { giveTripBack, startTrip, type StartedTrip } from "@/app/lib/server/tripLimits";
 
@@ -102,7 +103,7 @@ interface AlternativeRoute {
 interface RequestBody {
   origin:         string;
   destination:    string;
-  truck?:         { name: string; type: string };
+  truck?:         { name: string; type: string; size?: unknown };
   waypoints?:     string[];
   ratePerMile?:   number;
   avoidTolls?:    boolean;
@@ -299,10 +300,11 @@ interface FoundRoute {
   mapPass?: string;
   alternatives?: AlternativeRoute[];
 }
-type Wanted = Pick<RequestBody, "origin" | "destination" | "truck"> & { waypoints: string[]; avoidTolls: boolean; avoidHighways: boolean };
+type Wanted = Pick<RequestBody, "origin" | "destination" | "truck"> & { size: TruckSize | null; waypoints: string[]; avoidTolls: boolean; avoidHighways: boolean };
 
 const NOT_FOUND = "We could not find that pickup or delivery. Check the city and state.";
 const NO_ROUTE = "No route found between these locations. Check addresses and try again.";
+const NO_TRUCK_ROUTE = "No road was found for a truck of this size between these places. Check the addresses and your truck size.";
 const DAY_LIMIT = "Today's route limit is reached. Please try again tomorrow. This did not use up a trip.";
 
 async function askGoogleForRoute({ origin, destination, waypoints, avoidTolls, avoidHighways }: Wanted, apiKey: string): Promise<FoundRoute> {
@@ -339,7 +341,7 @@ async function askGoogleForRoute({ origin, destination, waypoints, avoidTolls, a
   };
 }
 
-async function askTomTomForRoute({ origin, destination, truck, waypoints, avoidTolls, avoidHighways }: Wanted, apiKey: string): Promise<FoundRoute> {
+async function askTomTomForRoute({ origin, destination, truck, size, waypoints, avoidTolls, avoidHighways }: Wanted, apiKey: string): Promise<FoundRoute> {
   // Every place on the way is one more lookup, so it counts as one more route.
   if (!(await takeMapCalls("tomtom routes", 1 + waypoints.length))) throw new HttpError(429, DAY_LIMIT);
   try {
@@ -352,14 +354,14 @@ async function askTomTomForRoute({ origin, destination, truck, waypoints, avoidT
       return place;
     });
     const avoid = [avoidTolls && "tollRoads", avoidHighways && "motorways"].filter((x) => x !== false);
-    const route = await findRoute(places.map((place) => place.at), truck?.type, avoid, apiKey);
-    if (!route) throw new HttpError(404, NO_ROUTE);
+    const route = await findRoute(places.map((place) => place.at), size, avoid, apiKey);
+    if (!route) throw new HttpError(404, size ? NO_TRUCK_ROUTE : NO_ROUTE);
     const [start, end] = [places[0], places[places.length - 1]].map(({ at: [latitude, longitude] }) => ({ latitude, longitude }));
     return { ...route, start, end, vehicle: vehicleFor(truck?.type) === "car" ? "car" : "truck", places: places.map((place) => place.name), mapPass: makeMapPass(apiKey) };
   } catch (err) {
     if (!(err instanceof TomTomError)) throw err;
     console.error("Route:", err.message);
-    if (err.status === 400) throw new HttpError(404, NO_ROUTE);
+    if (err.status === 400) throw new HttpError(404, size ? NO_TRUCK_ROUTE : NO_ROUTE);
     if (err.status === 429) throw new HttpError(429, "Many trips are being planned right now. Please wait a minute and try again. This did not use up a trip.");
     throw new HttpError(502, "The route could not be found right now. Please try again.");
   }
@@ -427,6 +429,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const sized = readSize(body.truck?.type, body.truck?.size);
+    if ("problem" in sized) return NextResponse.json({ error: sized.problem }, { status: 400 });
+
     const wrongTruck = await checkSoloTruck(user, body.truck);
     if (wrongTruck) return wrongTruck;
 
@@ -437,7 +442,7 @@ export async function POST(req: NextRequest) {
 
     // ── Find the route ────────────────────────────────────────────────────────
     const findIt = MAP_SERVICE === "tomtom" ? askTomTomForRoute : askGoogleForRoute;
-    const found = await findIt({ origin, destination, truck: body.truck, waypoints, avoidTolls, avoidHighways }, apiKey);
+    const found = await findIt({ origin, destination, truck: body.truck, size: sized.size, waypoints, avoidTolls, avoidHighways }, apiKey);
     const distMiles  = Math.round(found.meters / 1609.34);
     const driveHours = Math.round((found.seconds / 3600) * 10) / 10;
 

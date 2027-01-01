@@ -22,7 +22,7 @@ export default function TermsOfService() {
         ) },
         { id: "check", title: "What you must check yourself", body: (
           <Items>{[
-            <><b>The road.</b> Routes and drive times are for a common truck size, or for a car if you drive a van. They are not for your exact height, weight, length or load, and road limits can be missing or out of date. Drive with a truck GPS, and follow road signs and permits.</>,
+            <><b>The road.</b> Routes use the truck size you enter, or a common size where you enter none, or a car if you drive a van. We do not check the size you enter or the weight on each axle, and road limits can be missing or out of date. Drive with a truck GPS, and follow road signs and permits.</>,
             <><b>Your hours.</b> Break notes are simple reminders. They do not replace your logbook or the hours of service rules.</>,
             <><b>The money.</b> Fuel cost and profit come from the numbers you enter and the miles we find. You type in tolls yourself. Your real result can be different.</>,
             <><b>Stops, weather and traffic.</b> These come from other companies and can be wrong or out of date. Check that a stop is open and that your truck can park there.</>,

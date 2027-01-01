@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { stateCode, typedState } from "@/app/lib/places";
-import { vehicleFor, type Vehicle } from "@/app/lib/mapService";
+import type { TruckSize } from "@/app/lib/truckSize";
 import { encodePolyline, milesAtPoints, thin, type Point } from "./alongRoute";
 
 // Every call to TomTom starts here. TomTom's terms do not allow us to keep its results,
@@ -13,16 +13,20 @@ const CALL_EVERY_MS = 220;
 const TRIES = 5;
 /** Enough points to draw the road well, even from coast to coast. */
 const LINE_POINTS = 5000;
-/** The biggest common sizes, because we do not know the real truck. A van goes wherever a car can. */
-const SIZES: Record<Vehicle, Record<string, string>> = {
-  // 80,000 lbs, 13 ft 6 in high, 8 ft 6 in wide, 72 ft long.
-  semi: { travelMode: "truck", vehicleCommercial: "true", vehicleWeight: "36287", vehicleHeight: "4.11", vehicleWidth: "2.59", vehicleLength: "21.95", vehicleNumberOfAxles: "5" },
-  // 40,000 lbs, 13 ft 6 in high, 65 ft long.
-  hotshot: { travelMode: "truck", vehicleCommercial: "true", vehicleWeight: "18144", vehicleHeight: "4.11", vehicleWidth: "2.59", vehicleLength: "19.81", vehicleNumberOfAxles: "4" },
-  // 26,000 lbs, 13 ft high, 33 ft long.
-  box: { travelMode: "truck", vehicleCommercial: "true", vehicleWeight: "11793", vehicleHeight: "3.96", vehicleWidth: "2.59", vehicleLength: "10.06", vehicleNumberOfAxles: "2" },
-  car: { travelMode: "car" },
-};
+const METERS_PER_INCH = 0.0254;
+const KG_PER_LB = 0.45359237;
+
+function vehicleParams(size: TruckSize | null): Record<string, string> {
+  if (!size) return { travelMode: "car" };
+  return {
+    travelMode: "truck", vehicleCommercial: "true",
+    vehicleWeight: String(Math.round(size.weightLbs * KG_PER_LB)),
+    vehicleHeight: (size.heightIn * METERS_PER_INCH).toFixed(2),
+    vehicleWidth: (size.widthIn * METERS_PER_INCH).toFixed(2),
+    vehicleLength: (size.lengthFt * 12 * METERS_PER_INCH).toFixed(2),
+    vehicleNumberOfAxles: String(size.axles),
+  };
+}
 
 export class TomTomError extends Error {
   constructor(readonly status: number, words: string) { super(`TomTom ${status}: ${words}`); }
@@ -73,8 +77,9 @@ export async function findPlace(text: string, key: string): Promise<FoundPlace |
 
 interface TomTomRoute { sections?: { startPointIndex: number; endPointIndex: number; sectionType: string }[]; summary?: { lengthInMeters: number; travelTimeInSeconds: number }; legs?: { points: { latitude: number; longitude: number }[] }[] }
 
-export async function findRoute(stops: Point[], truckType: string | undefined, avoid: string[], key: string) {
-  const query = new URLSearchParams({ traffic: "true", routeType: "fastest", sectionType: "toll", ...SIZES[vehicleFor(truckType)] });
+/** `size` is null for a van, which goes wherever a car can. */
+export async function findRoute(stops: Point[], size: TruckSize | null, avoid: string[], key: string) {
+  const query = new URLSearchParams({ traffic: "true", routeType: "fastest", sectionType: "toll", ...vehicleParams(size) });
   for (const kind of avoid) query.append("avoid", kind);
   const path = `/routing/1/calculateRoute/${stops.map((at) => at.join(",")).join(":")}/json`;
   const { routes }: { routes?: TomTomRoute[] } = await askTomTom(path, query, key).catch((error) => {

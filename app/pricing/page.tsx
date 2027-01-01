@@ -73,7 +73,7 @@ export default function PricingPage() {
         <Faq items={[
           FAQ.trialEnd,
           { q: "What is the difference between the plans?", a: "Both include the full planner. Solo saves one truck. Fleet and dispatcher saves up to 5 and shows which one earns the most on a load. It also compares loads, keeps your trip history, gives you a weekly profit report for each truck and makes a trip message for your driver." },
-          { q: "What counts as a trip?", a: `Each new pickup and delivery you plan counts as one trip. Changing the price, truck costs, weight or tolls for the same trip does not, for 30 minutes. Opening saved loads never does. Solo has ${PLANS[0].tripsPerMonth} trips and Fleet has ${PLANS[1].tripsPerMonth} in any ${PAID_TRIPS_DAYS} days.` },
+          { q: "What counts as a trip?", a: `Each new pickup and delivery you plan counts as one trip. Changing the price, truck costs, weight or tolls for the same trip does not, for 30 minutes. A truck of another size needs a new route, so it does. Opening saved loads never does. Solo has ${PLANS[0].tripsPerMonth} trips and Fleet has ${PLANS[1].tripsPerMonth} in any ${PAID_TRIPS_DAYS} days.` },
           { q: "Can I move from Solo to Fleet?", a: "Yes. Buy Fleet with the same email, then cancel Solo from its Gumroad receipt so you do not pay for both. Your truck stays saved." },
           { q: "Does it renew?", a: "Yes. Monthly plans renew each month and yearly plans each year, until you cancel." },
           { q: "How do I cancel?", a: "Use the link in your Gumroad receipt, or email support@loadopsai.co and we will help you." },

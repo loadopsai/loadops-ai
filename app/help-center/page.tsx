@@ -16,7 +16,7 @@ const SECTIONS: HelpSection[] = [
     { q: "How do I compare loads?", a: "Plan a trip and press Save This Load. Do the same for the next one, then open My loads to see them side by side. This is part of the Fleet plan." },
     { q: "How does the weekly report work?", a: "In My loads, press I Took This Load and choose the day. Weekly report adds up the loads you took from Monday to Sunday for each truck. If the real miles, tolls or pay were different, press Edit and change them." },
     { q: "How many trips can I plan?", a: `Solo can plan ${PLANS[0].tripsPerMonth} trips and Fleet ${PLANS[1].tripsPerMonth} trips in any ${PAID_TRIPS_DAYS} days. The planner shows how many you have left.` },
-    { q: "Does changing the price use another trip?", a: "No. If the pickup and delivery stay the same, you can change the price, truck, weight and tolls for 30 minutes without using another trip. Saved loads never use a trip." },
+    { q: "Does changing the price use another trip?", a: "No. If the pickup and delivery stay the same, you can change the price, load weight, truck costs and tolls for 30 minutes without using another trip. A truck of another size can need another road, so that uses a trip. Saved loads never use a trip." },
     { q: "How do I send a trip to my driver?", a: "Plan the trip, open Driver and copy the message. Paste it in a text or WhatsApp. It does not show what the load pays. This is part of the Fleet plan." },
     { q: "What does the mile number on a stop mean?", a: "It is how far into the trip the stop is, counted from your pickup. Always check that your truck can get in and park." },
     { q: "Why are tolls zero?", a: "The planner does not know your truck tolls. If your route has them, type the amount in and the profit updates." },
