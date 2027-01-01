@@ -14,7 +14,7 @@ import { PAID_TRIPS_DAYS, PLANS, TRIAL_TRIPS } from "@/app/lib/plans";
 import { supabase } from "@/app/lib/supabase";
 import { readGarage, saveGarage, TRUCK_TYPES, type Garage, type Truck } from "@/app/lib/trucks";
 import type { User } from "@supabase/supabase-js";
-import { sameSize, sizeOf, sizeProblem, sizeText, type TruckSize } from "@/app/lib/truckSize";
+import { COMMON_MAX_HEIGHT_IN, sameSize, sizeOf, sizeProblem, sizeText, type TruckSize } from "@/app/lib/truckSize";
 import { usePlan } from "@/app/lib/usePlan";
 import { buildAdvicePrompt, readAdvice, type LiveData, type RouteInfo, type Stop, type Stops, type Traffic, type Weather, type WeatherPoint } from "./advice";
 import { loadPoints } from "./loadPoints";
@@ -397,6 +397,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
         {tab === 0 && (
           <>
             {misread.length > 0 && <Info icon={<LuMapPin />} title="Check your places" tone="amber">{misread.join(" ")} If that is wrong, add the city, state or ZIP code and plan again.</Info>}
+            {TOMTOM && trip.size && trip.size.heightIn > COMMON_MAX_HEIGHT_IN && <Info icon={<LuTruck />} title="Check the height rules" tone="amber">Many states, including Georgia, do not allow trucks over 13 ft 6 in without a permit. Check the rules for every state on your route.</Info>}
             {TOMTOM && <p className="stops-note">{trip.size ? `Route for a truck ${sizeText(trip.size)}. If yours is different, change it under Your truck.` : "Route for a van, planned like a car. Check height signs if your van is tall."}</p>}
             <div className="metrics">
               <Metric icon={<LuRuler />} value={`${route.distanceMiles.toLocaleString("en-US")} mi`} label="Loaded miles" />

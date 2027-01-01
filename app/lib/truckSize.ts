@@ -7,6 +7,9 @@ export const SIZE_FIELDS = ["heightFt", "heightIn", "widthIn", "lengthFt", "weig
 export type SizeText = Partial<Record<(typeof SIZE_FIELDS)[number], string>>;
 export interface TruckSize { heightIn: number; widthIn: number; lengthFt: number; weightLbs: number; axles: number }
 
+/** 13 ft 6 in. Most states set this limit without a permit, and some allow more. There is no federal limit. */
+export const COMMON_MAX_HEIGHT_IN = 162;
+
 const USUAL: Record<Exclude<Vehicle, "car">, TruckSize> = {
   semi: { heightIn: 162, widthIn: 102, lengthFt: 72, weightLbs: 80_000, axles: 5 },
   hotshot: { heightIn: 162, widthIn: 102, lengthFt: 65, weightLbs: 40_000, axles: 4 },
