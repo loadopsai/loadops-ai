@@ -1,6 +1,7 @@
 import { LuCreditCard, LuRoute, LuUser } from "react-icons/lu";
 import type { Metadata } from "next";
 import { FAQ } from "@/app/lib/faq";
+import { CANADA_OPEN } from "@/app/lib/countries";
 import { PAID_TRIPS_DAYS, PLANS, SOLO_TRUCK_CHANGE_DAYS, SOLO_TRUCK_CHANGES } from "@/app/lib/plans";
 import HelpBrowser, { type HelpSection } from "./HelpBrowser";
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: "Help", description: "Answers about t
 const SECTIONS: HelpSection[] = [
   { icon: <LuRoute />, title: "Using the planner", items: [
     { q: "How do I plan a trip?", a: "Open the route planner, enter the pickup, delivery and what the load pays, then press Plan this trip." },
+    ...(CANADA_OPEN ? [{ q: "Can I use it in Canada?", a: "Yes. Choose Canada at the top of the planner. You then see Canadian dollars, kilometres, litres, kilograms and Celsius, and Canada's driving hours. Each country keeps its own truck costs, so check your fuel price and other costs after you switch. We do not change money from one currency to another." }] : []),
     { q: "What are other truck costs per mile?", a: "Everything except fuel and tolls: insurance, truck payment, repairs, tires and your own pay. Add up a month of these costs and divide by the miles you drove that month." },
     { q: "Where are my trucks saved?", a: "In your account, so you see them on your phone and your computer. Solo saves one truck. Fleet and dispatcher saves up to 5." },
     { q: "I got a new truck. Can I change it on Solo?", a: `Yes. Change the name or type in the planner and plan a trip. You can do this ${SOLO_TRUCK_CHANGES} times in ${SOLO_TRUCK_CHANGE_DAYS} days. If you run more than one truck, choose Fleet.` },

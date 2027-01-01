@@ -49,7 +49,7 @@ export const COUNTRIES: Record<CountryCode, Country> = {
   },
   CA: {
     code: "CA", name: "Canada", currency: "CAD", metric: true,
-    // Before opening: weather for Canada, and the Terms, Privacy and help pages.
+    // Before opening: run the newest planner-tables.sql, and plan one real trip in Canada.
     open: false,
     // 13 hours of driving in a day, south of 60 degrees north, and no set break after 8 hours.
     // https://laws-lois.justice.gc.ca/eng/regulations/SOR-2005-313/section-13.html
@@ -65,6 +65,9 @@ export const US = COUNTRIES.US;
 const LIVE = process.env.DEPLOYMENT?.startsWith("production") ?? false;
 /** The countries a customer can choose from here. */
 export const CHOICES = Object.values(COUNTRIES).filter((c) => c.open || !LIVE);
+
+/** The pages that mention Canada do so only where it can be chosen. */
+export const CANADA_OPEN = CHOICES.some((c) => c.code === "CA");
 
 /** The country saved in the account. Accounts from before there was a choice are in the United States. */
 export const readCountry = (user: User): Country => CHOICES.find((c) => c.code === user.user_metadata?.country) ?? US;

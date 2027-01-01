@@ -57,7 +57,7 @@ interface RouteResult {
   vehicle:            "truck" | "car";
   /** The pickup and delivery as the map service read them. */
   places?:            string[];
-  /** The countries of every place on the trip. Missing when the service did not say. */
+  /** The countries of every place on the trip, and of the road when a place is in Canada. Missing when the service did not say. */
   countries?:         string[];
   /** Miles on toll roads. Missing when the service did not say. */
   tollMiles?:         number;
@@ -357,10 +357,10 @@ async function askTomTomForRoute({ origin, destination, truck, size, waypoints, 
       return place;
     });
     const avoid = [avoidTolls && "tollRoads", avoidHighways && "motorways"].filter((x) => x !== false);
-    const route = await findRoute(places.map((place) => place.at), size, avoid, apiKey);
+    const route = await findRoute(places.map((place) => place.at), size, avoid, apiKey, places.some((place) => place.country === "CA"));
     if (!route) throw new HttpError(404, size ? NO_TRUCK_ROUTE : NO_ROUTE);
     const [start, end] = [places[0], places[places.length - 1]].map(({ at: [latitude, longitude] }) => ({ latitude, longitude }));
-    const countries = places.every((place) => place.country) ? [...new Set(places.map((place) => place.country!))] : undefined;
+    const countries = places.every((place) => place.country) ? [...new Set([...places.map((place) => place.country!), ...route.countries])] : undefined;
     return { ...route, countries, start, end, vehicle: vehicleFor(truck?.type) === "car" ? "car" : "truck", places: places.map((place) => place.name), mapPass: makeMapPass(apiKey) };
   } catch (err) {
     if (!(err instanceof TomTomError)) throw err;

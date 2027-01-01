@@ -76,11 +76,14 @@ export async function findPlace(text: string, key: string): Promise<FoundPlace |
   };
 }
 
-interface TomTomRoute { sections?: { startPointIndex: number; endPointIndex: number; sectionType: string }[]; summary?: { lengthInMeters: number; travelTimeInSeconds: number }; legs?: { points: { latitude: number; longitude: number }[] }[] }
+interface TomTomRoute { sections?: { startPointIndex: number; endPointIndex: number; sectionType: string; countryCode?: string }[]; summary?: { lengthInMeters: number; travelTimeInSeconds: number }; legs?: { points: { latitude: number; longitude: number }[] }[] }
 
-/** `size` is null for a van, which goes wherever a car can. */
-export async function findRoute(stops: Point[], size: TruckSize | null, avoid: string[], key: string) {
+const SHORT_CODES: Record<string, string> = { USA: "US", CAN: "CA" };
+
+/** `size` is null for a van, which goes wherever a car can. `nearBorder` also asks which countries the road goes through. */
+export async function findRoute(stops: Point[], size: TruckSize | null, avoid: string[], key: string, nearBorder = false) {
   const query = new URLSearchParams({ traffic: "true", routeType: "fastest", sectionType: "toll", ...vehicleParams(size) });
+  if (nearBorder) query.append("sectionType", "country");
   for (const kind of avoid) query.append("avoid", kind);
   const path = `/routing/1/calculateRoute/${stops.map((at) => at.join(",")).join(":")}/json`;
   const { routes }: { routes?: TomTomRoute[] } = await askTomTom(path, query, key).catch((error) => {
@@ -94,8 +97,10 @@ export async function findRoute(stops: Point[], size: TruckSize | null, avoid: s
   const points = legs.flatMap((leg) => leg.points.map(({ latitude, longitude }): Point => [latitude, longitude]));
   const miles = milesAtPoints(points);
   const tollMiles = !query.has("sectionType") ? undefined : sections.filter((x) => /toll/i.test(x.sectionType)).reduce((sum, x) => sum + (miles[x.endPointIndex] ?? 0) - (miles[x.startPointIndex] ?? 0), 0);
+  const countries = [...new Set(sections.flatMap((x) => (x.countryCode ? [SHORT_CODES[x.countryCode] ?? x.countryCode] : [])))];
   return {
     tollMiles,
+    countries,
     meters: summary.lengthInMeters,
     seconds: summary.travelTimeInSeconds,
     polyline: encodePolyline(thin(points, miles, miles[miles.length - 1] / LINE_POINTS)),

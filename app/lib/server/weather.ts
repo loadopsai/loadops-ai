@@ -39,18 +39,20 @@ async function ask<T>(address: string): Promise<T | null> {
   }
 }
 
-const WET: [RegExp, string][] = [[/snow|blizzard|flurr|sleet|wintry/i, "Snow"], [/thunder/i, "Thunderstorm"], [/rain|shower/i, "Rain"], [/drizzle/i, "Drizzle"]];
+const WET: [RegExp, string][] = [[/snow|blizzard|flurr|sleet|wintry|ice pellets/i, "Snow"], [/thunder/i, "Thunderstorm"], [/rain|shower/i, "Rain"], [/drizzle/i, "Drizzle"]];
 const DRY: [RegExp, string][] = [[/fog/i, "Fog"], [/smoke|haze/i, "Haze"], [/dust|sand/i, "Dust"], [/cloud|overcast|partly sunny/i, "Clouds"], [/sunny|clear|fair/i, "Clear"]];
-const ICY = /freezing (rain|drizzle|spray)|\bice\b|sleet|wintry/i;
+export const ICY = /freezing (rain|drizzle|spray)|\bice\b|sleet|wintry/i;
 const find = (list: [RegExp, string][], words: string) => list.find(([test]) => test.test(words))?.[1];
 
 /** The rain or snow in this hour, or nothing when it is unlikely. */
 function wetIn(hour: Hour): string | undefined {
   return (hour.probabilityOfPrecipitation?.value ?? 100) >= LIKELY ? find(WET, hour.shortForecast ?? "") : undefined;
 }
+export const wetWord = (words: string) => find(WET, words);
+export const skyWord = (words: string) => find(DRY, words);
 const skyIn = (hour: Hour) => find(DRY, hour.shortForecast ?? "");
 /** "Slight Chance Light Rain" as "Slight chance light rain". */
-const inWords = (text = "Clear") => text.slice(0, 1) + text.slice(1).toLowerCase();
+export const inWords = (text = "Clear") => text.slice(0, 1) + text.slice(1).toLowerCase();
 const toF = (hour: Hour) => (hour.temperatureUnit === "C" ? hour.temperature * 1.8 + 32 : hour.temperature);
 
 const mostCommon = (list: string[]) => [...new Set(list)].sort((a, b) => list.filter((x) => x === b).length - list.filter((x) => x === a).length)[0];

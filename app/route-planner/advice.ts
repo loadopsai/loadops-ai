@@ -7,7 +7,7 @@ export interface RouteInfo {
   destination?: { lat?: number; lon?: number };
   vehicle: "truck" | "car";
   places?: string[];
-  /** The countries the trip starts, stops and ends in, such as "US". */
+  /** The countries the trip goes through, such as "US". A trip that starts and ends in the United States is not checked for others. */
   countries?: string[];
   /** Miles on toll roads. Missing when the map service did not say. */
   tollMiles?: number;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Policy, { Items, Support } from "@/app/component/site/Policy";
+import { CANADA_OPEN } from "@/app/lib/countries";
 import { PAID_TRIPS_DAYS, PAID_TRIPS_PER_DAY, PLANS, REFUND_DAYS, SOLO_TRUCK_CHANGE_DAYS, SOLO_TRUCK_CHANGES, TRIAL_DAYS, TRIAL_TRIPS } from "@/app/lib/plans";
 
 export const metadata: Metadata = { title: "Terms of Service", description: "The rules for using the LoadOps AI route planner." };
@@ -13,7 +14,7 @@ export default function TermsOfService() {
       summary="The planner gives estimates to help you choose and plan a load. It is not a truck GPS. You decide which loads to take and how to drive safely and legally. These terms also limit what we owe you and say how disputes are settled, so please read them."
       sections={[
         { id: "agreement", title: "This agreement", body: <p>These terms are between you and LoadOps AI (&quot;we&quot;). You can reach us at <Support />. By creating an account or using the planner, you agree to them. If you do not agree, please do not use it. If you use it for a company, you confirm that you may agree for that company.</p> },
-        { id: "who", title: "Who can use it", body: <p>You must be 18 or older and able to make a binding agreement. The planner is made for trucking in the United States. Give us a correct email address, keep your password private, and tell us if someone else uses your account.</p> },
+        { id: "who", title: "Who can use it", body: <p>You must be 18 or older and able to make a binding agreement. The planner is made for trucking in the United States{CANADA_OPEN && " and Canada"}. Give us a correct email address, keep your password private, and tell us if someone else uses your account.</p> },
         { id: "planner", title: "What the planner does", body: (
           <>
             <p>You enter a load and your truck costs. The planner shows the route, miles, weather, traffic at pickup, stops, fuel cost, estimated profit and short advice written by AI.</p>
@@ -24,7 +25,7 @@ export default function TermsOfService() {
           <Items>{[
             <><b>The road.</b> Routes use the truck size you enter, or a common size where you enter none, or a car if you drive a van. We do not check the size you enter or the weight on each axle, and road limits can be missing or out of date. Drive with a truck GPS, and follow road signs and permits.</>,
             <><b>Your hours.</b> Break notes are simple reminders. They do not replace your logbook or the hours of service rules.</>,
-            <><b>The money.</b> Fuel cost and profit come from the numbers you enter and the miles we find. You type in tolls yourself. Your real result can be different.</>,
+            <><b>The money.</b> {CANADA_OPEN && "Amounts are in the currency of the country you choose, and we never change one currency to another. Plans are paid in US dollars. "}Fuel cost and profit come from the numbers you enter and the miles we find. You type in tolls yourself. Your real result can be different.</>,
             <><b>Stops, weather and traffic.</b> These come from other companies and can be wrong or out of date. Check that a stop is open and that your truck can park there.</>,
             <><b>AI advice.</b> AI can make mistakes. Use your own judgment.</>,
           ]}</Items>
@@ -54,7 +55,7 @@ export default function TermsOfService() {
             ]}</Items>
           </>
         ) },
-        { id: "others", title: "Maps and other services", body: <p>Routes, stops and traffic come from TomTom: © TomTom. All rights reserved. © OpenStreetMap contributors. The maps come from OpenFreeMap: © OpenMapTiles, data from OpenStreetMap. You may use them only inside LoadOps AI for your own trips, and not copy or resell them. Weather comes from the National Weather Service and trip advice from OpenAI. If one of them stops working, part of your plan may be missing.</p> },
+        { id: "others", title: "Maps and other services", body: <p>Routes, stops and traffic come from TomTom: © TomTom. All rights reserved. © OpenStreetMap contributors. The maps come from OpenFreeMap: © OpenMapTiles, data from OpenStreetMap. You may use them only inside LoadOps AI for your own trips, and not copy or resell them. Weather comes from the National Weather Service and, for places in Canada, from Environment and Climate Change Canada. Data Source: Environment and Climate Change Canada, used under its <a href="https://eccc-msc.github.io/open-data/licence/readme_en" target="_blank" rel="noopener noreferrer">licence</a>. They do not endorse LoadOps AI. Trip advice comes from OpenAI. If one of them stops working, part of your plan may be missing.</p> },
         { id: "tomtom", title: "Rules for TomTom data", body: (
           <>
             <p>TomTom lets us show you its routes, stops and traffic only if you agree to these rules, which follow <a href="https://www.tomtom.com/thirdpartyproductterms/" target="_blank" rel="noopener noreferrer">TomTom&apos;s product terms</a>. By using the planner you agree that:</p>

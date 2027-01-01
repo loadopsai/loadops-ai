@@ -439,6 +439,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
         {tab === 0 && (
           <>
             {misread.length > 0 && <Info icon={<LuMapPin />} title="Check your places" tone="amber">{misread.join(" ")} If that is wrong, add the city, {country.code === "US" ? "state or ZIP" : "province or postal"} code and plan again.</Info>}
+            {route.countries?.length === 2 && <Info icon={<LuMilestone />} title="This trip crosses the border" tone="amber">The road uses both Canada and the United States, so your plan uses the stricter US driving hours. Check that you, your truck and the load have the papers to cross.</Info>}
             {TOMTOM && tooTall && <Info icon={<LuTruck />} title="Check the height rules" tone="amber">{tooTall}</Info>}
             {TOMTOM && <p className="stops-note">{trip.size ? `Route for a truck ${sizeText(trip.size, country)}. If yours is different, change it under Your truck.` : "Route for a van, planned like a car. Check height signs if your van is tall."}</p>}
             <div className="metrics">
@@ -491,6 +492,7 @@ function Results({ result, inputs, truck, garage, hasFleet, advice, onPickTruck,
               <WeatherCard title="Pickup now" place={trip.pickup} point={weather?.pickup} />
               <WeatherCard title="Delivery now" place={trip.delivery} point={weather?.delivery} />
             </div>
+            {route.countries?.includes("CA") && <p className="stops-note">Weather in Canada: Data Source: <a href="https://eccc-msc.github.io/open-data/licence/readme_en" target="_blank" rel="noopener noreferrer">Environment and Climate Change Canada</a>.</p>}
             <Info icon={<LuTrafficCone />} title="Traffic at pickup now" tone={traffic?.roadClosure ? "red" : "amber"}>
               {!traffic ? "Not available right now." : traffic.roadClosure ? "The road is closed. Check another way in." : `${speedText(country, milesFromKm(traffic.currentSpeed))}. It is ${speedText(country, milesFromKm(traffic.freeFlowSpeed))} when the road is clear.`}
             </Info>
@@ -597,7 +599,7 @@ function WeatherCard({ title, place, point }: { title: string; place: string; po
           {point.condition}{point.tempF != null && `, ${tempText(country, point.tempF)}`}{point.windMph != null && `, wind ${speedText(country, point.windMph)}`}
           {point.alert && <strong style={{ display: "block" }}>{point.alert}</strong>}
         </>
-      ) : country.code === "US" ? "Not available right now." : `Not available. We do not have weather for ${country.name} yet.`}
+      ) : "Not available right now."}
     </Info>
   );
 }
