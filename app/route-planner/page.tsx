@@ -443,10 +443,15 @@ function Results({ result, inputs, crossBorder, truck, garage, hasFleet, advice,
       <div className="rp-body" id="trip-panel" role="tabpanel">
         {!sameRoad(result, sizeOf(truck.type, truck.size, country)) && <Info icon={<LuTruck />} title="This route is for another truck size" tone="red">It was planned for {trip.size ? `a truck ${sizeText(trip.size, country)}` : "a van"}. Press Plan This Trip to find the road for {truck.name || "this truck"}. That uses one trip.</Info>}
         {!sameBorder(result, crossBorder) && <Info icon={<LuMilestone />} title="This route is for your other choice" tone="red">It was planned {trip.crossBorder ? "with" : "without"} US roads allowed. Press Plan This Trip to find the road again. That uses one trip.</Info>}
+        {(tab === 0 || tab === MAP_TAB) && (
+          <>
+            {route.countries?.length === 2 && <Info icon={<LuMilestone />} title="This trip crosses the border" tone="amber">{route.insideCanada && !trip.crossBorder ? "We could not find a road that stays in Canada. This one also uses the United States" : "The road uses both Canada and the United States"}, so your plan uses the stricter US driving hours. Check that you, your truck and the load have the papers to cross.</Info>}
+            {route.insideCanada && !route.countries && <Info icon={<LuMilestone />} title="Check the border" tone="amber">We could not check if this road stays in Canada. Look at the map before you go.</Info>}
+          </>
+        )}
         {tab === 0 && (
           <>
             {misread.length > 0 && <Info icon={<LuMapPin />} title="Check your places" tone="amber">{misread.join(" ")} If that is wrong, add the city, {country.code === "US" ? "state or ZIP" : "province or postal"} code and plan again.</Info>}
-            {route.countries?.length === 2 && <Info icon={<LuMilestone />} title="This trip crosses the border" tone="amber">{route.insideCanada && !trip.crossBorder ? "We could not find a road that stays in Canada. This one also uses the United States" : "The road uses both Canada and the United States"}, so your plan uses the stricter US driving hours. Check that you, your truck and the load have the papers to cross.</Info>}
             {TOMTOM && tooTall && <Info icon={<LuTruck />} title="Check the height rules" tone="amber">{tooTall}</Info>}
             {TOMTOM && <p className="stops-note">{trip.size ? `Route for a truck ${sizeText(trip.size, country)}. If yours is different, change it under Your truck.` : "Route for a van, planned like a car. Check height signs if your van is tall."}</p>}
             <div className="metrics">
@@ -499,7 +504,7 @@ function Results({ result, inputs, crossBorder, truck, garage, hasFleet, advice,
               <WeatherCard title="Pickup now" place={trip.pickup} point={weather?.pickup} />
               <WeatherCard title="Delivery now" place={trip.delivery} point={weather?.delivery} />
             </div>
-            {route.countries?.includes("CA") && <p className="stops-note">Weather in Canada: Data Source: <a href="https://eccc-msc.github.io/open-data/licence/readme_en" target="_blank" rel="noopener noreferrer">Environment and Climate Change Canada</a>.</p>}
+            {(route.insideCanada || route.countries?.includes("CA")) && <p className="stops-note">Weather in Canada: Data Source: <a href="https://eccc-msc.github.io/open-data/licence/readme_en" target="_blank" rel="noopener noreferrer">Environment and Climate Change Canada</a>.</p>}
             <Info icon={<LuTrafficCone />} title="Traffic at pickup now" tone={traffic?.roadClosure ? "red" : "amber"}>
               {!traffic ? "Not available right now." : traffic.roadClosure ? "The road is closed. Check another way in." : `${speedText(country, milesFromKm(traffic.currentSpeed))}. It is ${speedText(country, milesFromKm(traffic.freeFlowSpeed))} when the road is clear.`}
             </Info>

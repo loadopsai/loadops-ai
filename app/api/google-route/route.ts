@@ -376,8 +376,8 @@ async function askTomTomForRoute({ origin, destination, truck, size, waypoints, 
           console.warn(`No route in Canada, way ${i + 1}:`, err instanceof Error ? err.message : err);
           return null;
         });
-        if (next && !next.countries.includes("US")) { route = next; break; }
-        if (next) console.warn(`The route left Canada, way ${i + 1}.`);
+        if (next?.countries.length && !next.countries.includes("US")) { route = next; break; }
+        if (next) console.warn(`Way ${i + 1} through Canada goes through: ${next.countries.join(", ") || "not known"}.`);
         // Every road may cross. The first one then has the smallest detour, and the planner says that it crosses.
         route ??= next;
       }
@@ -387,7 +387,8 @@ async function askTomTomForRoute({ origin, destination, truck, size, waypoints, 
     route ??= await findRoute(stops, size, avoid, apiKey, nearBorder);
     if (!route) throw new HttpError(404, size ? NO_TRUCK_ROUTE : NO_ROUTE);
     const [start, end] = [places[0], places[places.length - 1]].map(({ at: [latitude, longitude] }) => ({ latitude, longitude }));
-    const countries = places.every((place) => place.country) ? [...new Set([...places.map((place) => place.country!), ...route.countries])] : undefined;
+    // A trip inside Canada can leave it, so its countries are known only when TomTom names them.
+    const countries = places.every((place) => place.country) && (!insideCanada || route.countries.length) ? [...new Set([...places.map((place) => place.country!), ...route.countries])] : undefined;
     return { ...route, countries, insideCanada, start, end, vehicle: vehicleFor(truck?.type) === "car" ? "car" : "truck", places: places.map((place) => place.name), mapPass: makeMapPass(apiKey) };
   } catch (err) {
     if (!(err instanceof TomTomError)) throw err;
