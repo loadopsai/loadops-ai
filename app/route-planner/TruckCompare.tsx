@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { calcProfit, toNumber, usd, usdPerMile } from "@/app/lib/profit";
-import type { Garage } from "@/app/lib/trucks";
+import { distances, fuelUseWords, money, moneyPerDistance, oneDistance, typedMiles } from "@/app/lib/countries";
+import { calcProfit } from "@/app/lib/profit";
+import { truckCosts, type Garage } from "@/app/lib/trucks";
 import FleetOnly from "./FleetOnly";
+import { useCountry } from "./useCountry";
 
 interface Props {
   garage: Garage;
@@ -16,6 +18,7 @@ interface Props {
 /** Works out the same load for every saved truck and marks the one that earns the most. */
 export default function TruckCompare({ garage, pickedId, hasFleet, load, onPick }: Props) {
   // Each truck can be a different distance from the pickup.
+  const country = useCountry();
   const [empty, setEmpty] = useState<Record<string, string>>({});
 
   if (!hasFleet) {
@@ -29,7 +32,7 @@ export default function TruckCompare({ garage, pickedId, hasFleet, load, onPick 
 
   const rows = garage.trucks.map((truck) => {
     const emptyMiles = empty[truck.id] ?? load.emptyMiles;
-    return { truck, emptyMiles, result: calcProfit({ ...load, emptyMiles: toNumber(emptyMiles), mpg: toNumber(truck.mpg), fuelPrice: toNumber(garage.fuelPrice), otherPerMile: toNumber(truck.otherPerMile) }) };
+    return { truck, emptyMiles, result: calcProfit({ ...load, emptyMiles: typedMiles(country, emptyMiles), ...truckCosts(country, garage, truck) }) };
   });
   const top = Math.max(...rows.map((r) => r.result?.profit ?? -Infinity));
   const oneWinner = rows.length > 1 && rows.filter((r) => r.result?.profit === top).length === 1;
@@ -45,8 +48,8 @@ export default function TruckCompare({ garage, pickedId, hasFleet, load, onPick 
           return (
             <li key={truck.id} className={best ? "best" : ""}>
               <div className="compare-name"><b>{truck.name || "Truck"}</b><small>{truck.type}</small>{best && <span className="compare-best">Earns the most</span>}</div>
-              <label className="field">Empty miles<input type="number" inputMode="decimal" min="0" placeholder="0" value={emptyMiles} onChange={(e) => setEmpty({ ...empty, [truck.id]: e.target.value })} /></label>
-              <div className={`compare-sum${result && result.profit < 0 ? " loss" : ""}`}><b>{result ? usd(result.profit) : "–"}</b><small>{result ? `${usdPerMile(result.profitPerMile)} a mile` : "Add miles per gallon"}</small></div>
+              <label className="field">Empty {distances(country)}<input type="number" inputMode="decimal" min="0" placeholder="0" value={emptyMiles} onChange={(e) => setEmpty({ ...empty, [truck.id]: e.target.value })} /></label>
+              <div className={`compare-sum${result && result.profit < 0 ? " loss" : ""}`}><b>{result ? money(result.profit) : "–"}</b><small>{result ? `${moneyPerDistance(country, result.profitPerMile)} a ${oneDistance(country)}` : `Add ${fuelUseWords(country)}`}</small></div>
               <button type="button" className="btn ghost" aria-label={`Use ${truck.name}`} disabled={truck.id === pickedId} onClick={() => onPick(truck.id)}>{truck.id === pickedId ? "In use" : "Use"}</button>
             </li>
           );

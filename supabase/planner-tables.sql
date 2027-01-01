@@ -21,6 +21,9 @@ create table if not exists public.saved_loads (
   fuel_price numeric not null check (fuel_price between 0 and 100),
   other_per_mile numeric not null check (other_per_mile between 0 and 1000)
 );
+-- The country a load was saved in, which also says what money its numbers are in. Loads saved
+-- before this are from the United States. Miles and gallons are used for every country.
+alter table public.saved_loads add column if not exists country text not null default 'US' check (country ~ '^[A-Z]{2}$');
 create index if not exists saved_loads_user on public.saved_loads (user_id, created_at desc);
 
 -- Each person can see and change only their own loads.

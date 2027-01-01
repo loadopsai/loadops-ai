@@ -60,7 +60,7 @@ export async function askTomTom(path: string, params: Record<string, string> | U
   }
 }
 
-export interface FoundPlace { at: Point; name: string; tooBig: boolean; wrongState: boolean }
+export interface FoundPlace { at: Point; name: string; tooBig: boolean; wrongState: boolean; /** Such as "US". */ country?: string }
 
 export async function findPlace(text: string, key: string): Promise<FoundPlace | null> {
   const { results } = await askTomTom(`/search/2/geocode/${encodeURIComponent(text.trim())}.json`, { countrySet: "US,CA", limit: "1" }, key);
@@ -71,6 +71,7 @@ export async function findPlace(text: string, key: string): Promise<FoundPlace |
     at: [found.position.lat, found.position.lon],
     name: found.address?.freeformAddress ?? text,
     tooBig: ["Country", "CountrySubdivision"].includes(found.entityType),
+    country: found.address?.countryCode,
     wrongState: asked !== null && got !== null && asked !== got,
   };
 }

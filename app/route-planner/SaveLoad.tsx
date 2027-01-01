@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { LuArrowRight, LuBookmark, LuCheck, LuLock } from "react-icons/lu";
-import { toNumber } from "@/app/lib/profit";
+import { typedMiles } from "@/app/lib/countries";
 import { saveLoad, type NewLoad } from "./savedLoads";
+import { useCountry } from "./useCountry";
 
 const MAX_MILES = 20000;
 
@@ -12,6 +13,7 @@ const MAX_MILES = 20000;
  * because map services do not allow us to keep theirs. Never fill them in from the route.
  */
 export default function SaveLoad({ load, hasFleet, onOpen }: { load: Omit<NewLoad, "loaded_miles">; hasFleet: boolean; onOpen: () => void }) {
+  const country = useCountry();
   const [open, setOpen] = useState(false);
   const [miles, setMiles] = useState("");
   const [saved, setSaved] = useState("");
@@ -28,7 +30,7 @@ export default function SaveLoad({ load, hasFleet, onOpen }: { load: Omit<NewLoa
     setBusy(true);
     setError("");
     try {
-      await saveLoad({ ...load, loaded_miles: toNumber(miles) });
+      await saveLoad({ ...load, loaded_miles: typedMiles(country, miles) });
       setSaved(version);
     } catch (err) {
       console.warn("Load was not saved:", err);
@@ -39,7 +41,7 @@ export default function SaveLoad({ load, hasFleet, onOpen }: { load: Omit<NewLoa
 
   return (
     <form className="save-load" onSubmit={save}>
-      <label className="field">Miles on your load paperwork<input type="number" inputMode="decimal" autoFocus required min="1" max={MAX_MILES} step="any" value={miles} onChange={(e) => setMiles(e.target.value)} /></label>
+      <label className="field">{country.metric ? "Kilometres" : "Miles"} on your load paperwork<input type="number" inputMode="decimal" autoFocus required min="1" max={country.metric ? 30000 : MAX_MILES} step="any" value={miles} onChange={(e) => setMiles(e.target.value)} /></label>
       <div className="btn-row">
         <button className="btn ghost" disabled={busy || saved === version}>
           {saved === version ? <LuCheck aria-hidden="true" /> : <LuBookmark aria-hidden="true" />}{busy ? "Saving…" : saved === version ? "Saved" : "Save"}

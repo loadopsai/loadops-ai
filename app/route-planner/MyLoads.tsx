@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { LuArrowRight, LuPencil, LuRotateCcw, LuTrash2 } from "react-icons/lu";
-import { usd, usdPerMile } from "@/app/lib/profit";
+import { distance, distances, distanceText, money, moneyPerDistance, oneDistance } from "@/app/lib/countries";
 import FleetOnly from "./FleetOnly";
 import LoadEditor from "./LoadEditor";
-import { changeLoad, deleteLoad, loadProfit, LOADS_SHOWN, newestLoads, type NewLoad, type SavedLoad } from "./savedLoads";
+import { changeLoad, deleteLoad, inCountry, loadProfit, LOADS_SHOWN, newestLoads, type NewLoad, type SavedLoad } from "./savedLoads";
+import { useCountry } from "./useCountry";
 import { dayText, today } from "./week";
 
 interface Props { hasFleet: boolean; onPlan: () => void; onPlanAgain: (load: SavedLoad) => void }
@@ -23,7 +24,8 @@ export default function MyLoads({ hasFleet, onPlan, onPlanAgain }: Props) {
 }
 
 function Loads({ onPlan, onPlanAgain }: Omit<Props, "hasFleet">) {
-  const [loads, setLoads] = useState<SavedLoad[] | null>(null);
+  const country = useCountry();
+  const [saved, setLoads] = useState<SavedLoad[] | null>(null);
   const [error, setError] = useState("");
   /** The load being changed. "take" also asks for the day. */
   const [open, setOpen] = useState<{ id: string; how: "edit" | "take" | "delete" } | null>(null);
@@ -37,7 +39,8 @@ function Loads({ onPlan, onPlanAgain }: Omit<Props, "hasFleet">) {
     return () => { active = false; };
   }, []);
 
-  if (!loads) return <div className="panel"><div className="rp-empty">{error ? <p className="msg bad">{error}</p> : <><div className="spinner" /><p>Opening your loads…</p></>}</div></div>;
+  const loads = saved && inCountry(saved, country);
+  if (!saved || !loads) return <div className="panel"><div className="rp-empty">{error ? <p className="msg bad">{error}</p> : <><div className="spinner" /><p>Opening your loads…</p></>}</div></div>;
 
   const update = async (work: Promise<void>, next: (rows: SavedLoad[]) => SavedLoad[]) => {
     setError("");
@@ -108,17 +111,17 @@ function Loads({ onPlan, onPlanAgain }: Omit<Props, "hasFleet">) {
                   <li key={load.id} className={load.id === most ? "best" : ""}>
                     <div className="offer-marks">
                       {load.id === most && <span className="compare-best">Earns the most</span>}
-                      {load.id === perMile && <span className="compare-best mile">Best per mile</span>}
+                      {load.id === perMile && <span className="compare-best mile">Best per {oneDistance(country)}</span>}
                     </div>
                     <h3>{load.pickup} → {load.delivery}</h3>
                     <small>{[load.truck_name, load.truck_type].filter(Boolean).join(" · ")}</small>
-                    <div className={`offer-keep${result.profit < 0 ? " loss" : ""}`}><b>{usd(result.profit)}</b><span>estimated profit</span></div>
+                    <div className={`offer-keep${result.profit < 0 ? " loss" : ""}`}><b>{money(result.profit)}</b><span>estimated profit</span></div>
                     <dl>
-                      <div><dt>Load pays</dt><dd>{usd(load.rate)}</dd></div>
-                      <div><dt>All costs</dt><dd>{usd(result.totalCost)}</dd></div>
-                      <div><dt>Profit per mile</dt><dd>{usdPerMile(result.profitPerMile)}</dd></div>
-                      <div><dt>Total miles</dt><dd>{Math.round(result.totalMiles).toLocaleString("en-US")}</dd></div>
-                      <div><dt>Empty miles</dt><dd>{Math.round(load.empty_miles).toLocaleString("en-US")}</dd></div>
+                      <div><dt>Load pays</dt><dd>{money(load.rate)}</dd></div>
+                      <div><dt>All costs</dt><dd>{money(result.totalCost)}</dd></div>
+                      <div><dt>Profit per {oneDistance(country)}</dt><dd>{moneyPerDistance(country, result.profitPerMile)}</dd></div>
+                      <div><dt>Total {distances(country)}</dt><dd>{distance(country, result.totalMiles)}</dd></div>
+                      <div><dt>Empty {distances(country)}</dt><dd>{distance(country, load.empty_miles)}</dd></div>
                     </dl>
                     {actions(load)}
                   </li>
@@ -140,8 +143,8 @@ function Loads({ onPlan, onPlanAgain }: Omit<Props, "hasFleet">) {
                   <li key={load.id}>
                     <div className="history-row">
                       <span className="history-day">{dayText(load.taken_on!)}</span>
-                      <div className="compare-name"><b>{load.pickup} → {load.delivery}</b><small>{[load.truck_name, `${Math.round(result.totalMiles).toLocaleString("en-US")} miles`, `paid ${usd(load.rate)}`].filter(Boolean).join(" · ")}</small></div>
-                      <div className={`compare-sum${result.profit < 0 ? " loss" : ""}`}><b>{usd(result.profit)}</b><small>{usdPerMile(result.profitPerMile)} a mile</small></div>
+                      <div className="compare-name"><b>{load.pickup} → {load.delivery}</b><small>{[load.truck_name, distanceText(country, result.totalMiles), `paid ${money(load.rate)}`].filter(Boolean).join(" · ")}</small></div>
+                      <div className={`compare-sum${result.profit < 0 ? " loss" : ""}`}><b>{money(result.profit)}</b><small>{moneyPerDistance(country, result.profitPerMile)} a {oneDistance(country)}</small></div>
                     </div>
                     {actions(load)}
                   </li>
@@ -149,7 +152,8 @@ function Loads({ onPlan, onPlanAgain }: Omit<Props, "hasFleet">) {
               })}
             </ul>
           )}
-          {loads.length === LOADS_SHOWN && <p className="fine">Showing your newest {LOADS_SHOWN} loads. Older ones still count in the weekly report.</p>}
+          {loads.length < saved.length && <p className="fine">Loads you saved for another country are kept. Change your country to see them.</p>}
+          {saved.length === LOADS_SHOWN && <p className="fine">Showing your newest {LOADS_SHOWN} loads. Older ones still count in the weekly report.</p>}
         </div>
       </section>
     </div>

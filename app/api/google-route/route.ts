@@ -57,6 +57,8 @@ interface RouteResult {
   vehicle:            "truck" | "car";
   /** The pickup and delivery as the map service read them. */
   places?:            string[];
+  /** The countries of every place on the trip. Missing when the service did not say. */
+  countries?:         string[];
   /** Miles on toll roads. Missing when the service did not say. */
   tollMiles?:         number;
   /** Lets the browser load our TomTom map. */
@@ -296,6 +298,7 @@ interface FoundRoute {
   end?: GoogleLatLng;
   vehicle: "truck" | "car";
   places?: string[];
+  countries?: string[];
   tollMiles?: number;
   mapPass?: string;
   alternatives?: AlternativeRoute[];
@@ -357,7 +360,8 @@ async function askTomTomForRoute({ origin, destination, truck, size, waypoints, 
     const route = await findRoute(places.map((place) => place.at), size, avoid, apiKey);
     if (!route) throw new HttpError(404, size ? NO_TRUCK_ROUTE : NO_ROUTE);
     const [start, end] = [places[0], places[places.length - 1]].map(({ at: [latitude, longitude] }) => ({ latitude, longitude }));
-    return { ...route, start, end, vehicle: vehicleFor(truck?.type) === "car" ? "car" : "truck", places: places.map((place) => place.name), mapPass: makeMapPass(apiKey) };
+    const countries = places.every((place) => place.country) ? [...new Set(places.map((place) => place.country!))] : undefined;
+    return { ...route, countries, start, end, vehicle: vehicleFor(truck?.type) === "car" ? "car" : "truck", places: places.map((place) => place.name), mapPass: makeMapPass(apiKey) };
   } catch (err) {
     if (!(err instanceof TomTomError)) throw err;
     console.error("Route:", err.message);
@@ -464,6 +468,7 @@ export async function POST(req: NextRequest) {
       polyline: found.polyline,
       vehicle: found.vehicle,
       places: found.places,
+      countries: found.countries,
       tollMiles: found.tollMiles,
       mapPass: found.mapPass,
 

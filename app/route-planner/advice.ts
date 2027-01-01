@@ -7,6 +7,8 @@ export interface RouteInfo {
   destination?: { lat?: number; lon?: number };
   vehicle: "truck" | "car";
   places?: string[];
+  /** The countries the trip starts, stops and ends in, such as "US". */
+  countries?: string[];
   /** Miles on toll roads. Missing when the map service did not say. */
   tollMiles?: number;
   mapPass?: string;
@@ -39,8 +41,8 @@ export interface LiveData {
 }
 
 /** The AI only puts points that loadPoints.ts worked out into plain words. It adds nothing of its own. */
-export function buildAdvicePrompt(equipment: string, points: string[]): string {
-  return `Tell a US truck driver what to do for one trip. Truck: ${equipment}.
+export function buildAdvicePrompt(equipment: string, points: string[], country: string): string {
+  return `Tell a truck driver in ${country} what to do for one trip. Truck: ${equipment}.
 
 These points are correct:
 ${points.map((p) => `- ${p}`).join("\n")}
