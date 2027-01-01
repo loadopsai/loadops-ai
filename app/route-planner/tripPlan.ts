@@ -20,6 +20,7 @@ const WAIT_COST = 0.2;
 
 // Map times can be for a car. Trucks average less once hills, limits and slow roads count.
 const TRUCK_MPH = 50;
+const EMPTY_MPH = 30;
 // A large chain is worth stopping a little early for.
 const CHAIN_WITHIN_HOURS = 2.5;
 // Stopping an hour early leaves room for traffic.
@@ -111,12 +112,21 @@ function pickStart(days: number[], zoneShift: number): TripPlan["leave"] {
 }
 
 /**
+ * The map's speed, up to TRUCK_MPH. A short trip through a city can be very slow, and that says
+ * little about the empty drive to pickup, so the empty miles are never slower than EMPTY_MPH.
+ */
+function averageMph({ distanceMiles, driveHours }: { distanceMiles: number; driveHours: number }, emptyMiles: number): number {
+  const loaded = distanceMiles > 0 && driveHours > 0 ? Math.min(TRUCK_MPH, distanceMiles / driveHours) : TRUCK_MPH;
+  if (loaded >= EMPTY_MPH) return loaded;
+  return (distanceMiles + emptyMiles) / (distanceMiles / loaded + emptyMiles / EMPTY_MPH);
+}
+
+/**
  * `emptyMiles` are driven before pickup, so they use up part of the first day. `zoneShift` is
  * how many hours the clocks at delivery are ahead of pickup, such as -3 from New York to Los Angeles.
  */
 export function planTrip(route: { distanceMiles: number; driveHours: number }, emptyMiles: number, stops: Stops, zoneShift = 0): TripPlan {
-  const carMph = route.driveHours > 0 ? route.distanceMiles / route.driveHours : TRUCK_MPH;
-  const mph = Math.min(TRUCK_MPH, carMph);
+  const mph = averageMph(route, emptyMiles);
   const nights: PlannedStop[] = [];
   const breaks: TripPlan["breaks"] = [];
   const days: number[] = [];
