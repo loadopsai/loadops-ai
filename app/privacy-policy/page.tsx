@@ -53,7 +53,7 @@ export default function PrivacyPolicy() {
           </>
         ) },
         { id: "ai", title: "How we use AI", body: <p>AI writes the short advice about your truck and load on your trip plan. It does not work out your miles, stops, times, costs or profit, and it does not make decisions about you. Please do not type private details into the pickup or delivery boxes.</p> },
-        { id: "cookies", title: "Cookies and the Meta Pixel", body: <p>Our <Link href="/cookie-policy">Cookie Policy</Link> lists what is saved in your browser and how to turn it off. Some US states count the use of the Meta Pixel as sharing personal information for ads. You can stop it with a browser or add-on that blocks trackers, and limit how Meta uses it in the ad settings linked there.</p> },
+        { id: "cookies", title: "Cookies and the Meta Pixel", body: <p>Our <Link href="/cookie-policy">Cookie Policy</Link> lists what is saved in your browser and how to turn it off. Some US states count the use of the Meta Pixel as sharing personal information for ads. If you visit from Canada, the pixel stays off until you allow it. Anyone can turn it off on the Cookie Policy page, and limit how Meta uses it in the ad settings linked there.</p> },
         { id: "keep", title: "How long we keep it", body: (
           <Items>{[
             "We keep your account, trucks, saved loads and plan while your account is open. You can delete a saved load yourself at any time.",

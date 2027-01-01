@@ -49,8 +49,7 @@ export const COUNTRIES: Record<CountryCode, Country> = {
   },
   CA: {
     code: "CA", name: "Canada", currency: "CAD", metric: true,
-    // Before opening: run the newest planner-tables.sql, and plan one real trip in Canada.
-    open: false,
+    open: true,
     // 13 hours of driving in a day, south of 60 degrees north, and no set break after 8 hours.
     // https://laws-lois.justice.gc.ca/eng/regulations/SOR-2005-313/section-13.html
     hours: { drive: 13, breakAfter: null, nightFrom: 8, nightTo: 12 },

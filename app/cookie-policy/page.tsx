@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import PixelSwitch from "@/app/component/PixelSwitch";
 import Policy, { Items } from "@/app/component/site/Policy";
 
 export const metadata: Metadata = { title: "Cookie Policy", description: "What LoadOps AI and its partners save in your browser." };
@@ -13,16 +14,21 @@ export default function CookiePolicy() {
       sections={[
         { id: "what", title: "What cookies are", body: <p>Cookies are small files that a website saves in your browser. Browser storage does the same job without a cookie. This page covers both.</p> },
         { id: "ours", title: "What we save", body: (
-          <p><b>Your login.</b> It keeps you signed in. Without it you cannot use the planner.</p>
+          <Items>{[
+            <><b>Your login.</b> It keeps you signed in. Without it you cannot use the planner.</>,
+            <><b>Your Meta Pixel choice.</b> We save your answer if you allow the pixel or turn it off.</>,
+            <><b>The country you are visiting from.</b> We use it to know if we must ask before the pixel runs. Your browser removes it when you close the tab.</>,
+          ]}</Items>
         ) },
         { id: "others", title: "What other companies save", body: (
           <Items>{[
-            <><b>Meta.</b> The Meta Pixel runs on every page. It tells Meta which pages are opened and when an account is created. Meta can use cookies to connect this to your Facebook or Instagram account, and to choose and measure ads.</>,
+            <><b>Meta.</b> The Meta Pixel runs on every page, unless you turn it off. If you visit from Canada, it stays off until you allow it. It tells Meta which pages are opened and when an account is created. Meta can use cookies to connect this to your Facebook or Instagram account, and to choose and measure ads.</>,
             <><b>Gumroad.</b> If you buy a plan you go to Gumroad&apos;s website, which has its own cookies.</>,
           ]}</Items>
         ) },
         { id: "off", title: "How to turn them off", body: (
           <>
+            <PixelSwitch />
             <Items>{[
               "Block or delete cookies and site data in your browser settings. If you delete site data, you will need to log in again.",
               "Use a browser or add-on that blocks trackers. This stops the Meta Pixel, and the planner still works.",
