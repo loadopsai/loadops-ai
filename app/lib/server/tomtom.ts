@@ -80,12 +80,13 @@ interface TomTomRoute { sections?: { startPointIndex: number; endPointIndex: num
 
 const SHORT_CODES: Record<string, string> = { USA: "US", CAN: "CA" };
 
-/** `size` is null for a van, which goes wherever a car can. `nearBorder` also asks which countries the road goes through. */
-export async function findRoute(stops: Point[], size: TruckSize | null, avoid: string[], key: string, nearBorder = false) {
+/** `size` is null for a van, which goes wherever a car can. `nearBorder` also asks which countries the road goes through.
+ * A stop can also be a circle that the road must pass, such as "circle(49,-88,8000)". */
+export async function findRoute(stops: (Point | string)[], size: TruckSize | null, avoid: string[], key: string, nearBorder = false) {
   const query = new URLSearchParams({ traffic: "true", routeType: "fastest", sectionType: "toll", ...vehicleParams(size) });
   if (nearBorder) query.append("sectionType", "country");
   for (const kind of avoid) query.append("avoid", kind);
-  const path = `/routing/1/calculateRoute/${stops.map((at) => at.join(",")).join(":")}/json`;
+  const path = `/routing/1/calculateRoute/${stops.map(String).join(":")}/json`;
   const { routes }: { routes?: TomTomRoute[] } = await askTomTom(path, query, key).catch((error) => {
     // A route without toll details is better than no route.
     if (!(error instanceof TomTomError && error.status === 400 && /section/i.test(error.message))) throw error;

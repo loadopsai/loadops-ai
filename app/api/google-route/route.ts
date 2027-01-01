@@ -4,6 +4,7 @@ import { requirePlannerAccess } from "@/app/lib/server/requirePlannerAccess";
 import { takeMapCalls } from "@/app/lib/server/googleCalls";
 import { MAP_SERVICE, vehicleFor } from "@/app/lib/mapService";
 import { findPlace, findRoute, makeMapPass, TomTomError } from "@/app/lib/server/tomtom";
+import { waysThroughCanada } from "@/app/lib/server/stayInCanada";
 import { readSize, type TruckSize } from "@/app/lib/truckSize";
 import { checkSoloTruck } from "@/app/lib/server/soloTruck";
 import { giveTripBack, startTrip, type StartedTrip } from "@/app/lib/server/tripLimits";
@@ -363,18 +364,27 @@ async function askTomTomForRoute({ origin, destination, truck, size, waypoints, 
     });
     const avoid = [avoidTolls && "tollRoads", avoidHighways && "motorways"].filter((x) => x !== false);
     const insideCanada = places.every((place) => place.country === "CA");
-    const find = (without: string[]) => findRoute(places.map((place) => place.at), size, without, apiKey, places.some((place) => place.country === "CA"));
-    let route;
+    const stops = places.map((place) => place.at);
+    const nearBorder = places.some((place) => place.country === "CA");
+    let route: Awaited<ReturnType<typeof findRoute>> = null;
     if (insideCanada && !crossBorder) {
-      route = await find([...avoid, "borderCrossings"]).catch((err) => {
-        if (!(err instanceof TomTomError) || err.status === 429) throw err;
-        console.warn("No route that stays in Canada:", err.message);
-        return null;
-      });
-      // A few places, such as Campobello Island, have no road that stays in Canada. The planner says so when the road crosses.
+      for (const [i, way] of waysThroughCanada(stops).entries()) {
+        // The first route is already counted.
+        if (i && !(await takeMapCalls("tomtom routes", 1))) break;
+        const next = await findRoute(way, size, [...avoid, "borderCrossings"], apiKey, nearBorder).catch((err) => {
+          if (err instanceof TomTomError && err.status === 429 && !route) throw err;
+          console.warn(`No route in Canada, way ${i + 1}:`, err instanceof Error ? err.message : err);
+          return null;
+        });
+        if (next && !next.countries.includes("US")) { route = next; break; }
+        if (next) console.warn(`The route left Canada, way ${i + 1}.`);
+        // Every road may cross. The first one then has the smallest detour, and the planner says that it crosses.
+        route ??= next;
+      }
+      // A few places, such as Campobello Island, have no road that stays in Canada.
       if (!route && !(await takeMapCalls("tomtom routes", 1))) throw new HttpError(429, DAY_LIMIT);
     }
-    route ??= await find(avoid);
+    route ??= await findRoute(stops, size, avoid, apiKey, nearBorder);
     if (!route) throw new HttpError(404, size ? NO_TRUCK_ROUTE : NO_ROUTE);
     const [start, end] = [places[0], places[places.length - 1]].map(({ at: [latitude, longitude] }) => ({ latitude, longitude }));
     const countries = places.every((place) => place.country) ? [...new Set([...places.map((place) => place.country!), ...route.countries])] : undefined;

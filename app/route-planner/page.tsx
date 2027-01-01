@@ -446,7 +446,7 @@ function Results({ result, inputs, crossBorder, truck, garage, hasFleet, advice,
         {tab === 0 && (
           <>
             {misread.length > 0 && <Info icon={<LuMapPin />} title="Check your places" tone="amber">{misread.join(" ")} If that is wrong, add the city, {country.code === "US" ? "state or ZIP" : "province or postal"} code and plan again.</Info>}
-            {route.countries?.length === 2 && <Info icon={<LuMilestone />} title="This trip crosses the border" tone="amber">{route.insideCanada && !trip.crossBorder ? "We found no road that stays in Canada. This one also uses the United States" : "The road uses both Canada and the United States"}, so your plan uses the stricter US driving hours. Check that you, your truck and the load have the papers to cross.</Info>}
+            {route.countries?.length === 2 && <Info icon={<LuMilestone />} title="This trip crosses the border" tone="amber">{route.insideCanada && !trip.crossBorder ? "We could not find a road that stays in Canada. This one also uses the United States" : "The road uses both Canada and the United States"}, so your plan uses the stricter US driving hours. Check that you, your truck and the load have the papers to cross.</Info>}
             {TOMTOM && tooTall && <Info icon={<LuTruck />} title="Check the height rules" tone="amber">{tooTall}</Info>}
             {TOMTOM && <p className="stops-note">{trip.size ? `Route for a truck ${sizeText(trip.size, country)}. If yours is different, change it under Your truck.` : "Route for a van, planned like a car. Check height signs if your van is tall."}</p>}
             <div className="metrics">
