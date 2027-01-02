@@ -419,6 +419,7 @@
 .lo .auth-swap a { font-weight: 700; text-decoration: none; }
 .lo .msg { padding: 12px 14px; border: 1px solid var(--blue-m); border-radius: 10px; background: var(--blue-l); color: #1e3a8a; font-size: 0.88rem; }
 .lo .msg.bad { background: var(--red-l); border-color: var(--red-m); color: #7f1d1d; }
+.lo .msg.warn { background: var(--amber-l); border-color: var(--amber-m); color: var(--amber-d); }
 .lo .trap { position: absolute; left: -9999px; }
 
 /* Help and Contact */

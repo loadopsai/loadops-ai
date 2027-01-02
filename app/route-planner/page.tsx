@@ -462,7 +462,7 @@ function Results({ result, inputs, crossBorder, truck, garage, hasFleet, advice,
               <Metric icon={<LuBanknote />} value={profit ? moneyPerDistance(country, toNumber(inputs.rate) / profit.totalMiles) : "–"} label={`Load pays per ${oneDistance(country)}`} />
               <Metric icon={<LuWallet />} value={profit ? money(profit.profit) : "–"} label="Estimated profit" tone={!profit ? "" : profit.profit < 0 ? "bad" : "good"} />
             </div>
-            {profit && <SaveLoad load={load} hasFleet={hasFleet} onOpen={onOpenLoads} />}
+            {profit && <SaveLoad load={load} plannedMiles={route.distanceMiles} hasFleet={hasFleet} onOpen={onOpenLoads} />}
             {profit && <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />}
             <div className="advice">
               <small><LuCircleCheck aria-hidden="true" />Best recommendation</small>
