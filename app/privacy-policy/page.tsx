@@ -45,7 +45,7 @@ export default function PrivacyPolicy() {
               <><b>OpenFreeMap</b> sends the maps on our home page and in the planner straight to your browser, so it sees your IP address and which part of the map you look at. It does not receive your name, email or load from us.</>,
               <><b>Supabase</b> stores accounts, saved trucks, saved loads and plans.</>,
               <><b>Netlify</b> hosts the website and keeps its server records.</>,
-              <><b>Gumroad</b> takes payments. It tells us the email you paid with and which plan you bought.</>,
+              <><b>Gumroad</b> takes payments. It tells us the email you paid with and which plan you bought. We give it your login email to fill in the payment page and to look for your payment.</>,
               <><b>Resend</b> delivers our account emails, such as sign-up and password links, and messages from our contact form.</>,
               <><b>Meta</b> receives page visits and sign-ups through the Meta Pixel, with your IP address and browser details. Meta can connect these to your Facebook or Instagram account and use them for ads.</>,
             ]}</Items>

@@ -25,7 +25,7 @@ export default function PricingPage() {
         <p className="hero-sub">One bad load can cost more than a month of Fleet. {TRIAL_OFFER}, then decide.</p>
         <Plans />
         <div className="proof"><span><b>No</b> card for the trial</span><span><b>Cancel</b> anytime</span><span><b>{REFUND_DAYS}-day</b> refund</span></div>
-        <p className="fine">Get a full refund within {REFUND_DAYS} days of your first payment. Pay with the same email you use to log in, so your plan switches on by itself. Payments are handled by Gumroad.</p>
+        <p className="fine">Get a full refund within {REFUND_DAYS} days of your first payment. Pay with the same email you use to log in, so your plan switches on by itself. No account yet? Pay first, then sign up with that email. Payments are handled by Gumroad.</p>
       </section>
       <section className="sec alt split">
         <div>

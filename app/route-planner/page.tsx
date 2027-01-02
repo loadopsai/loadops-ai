@@ -113,9 +113,11 @@ function pointsFor(trip: Result["trip"], { route, weather }: LiveData, { leave }
 }
 
 export default function RoutePlannerPage() {
-  const { user, canUseRoutePlanner, hasFleet, trialEndsAt, loading } = usePlan();
+  const { user, canUseRoutePlanner, hasFleet, trialEndsAt, loading, failed, checkPayment } = usePlan();
 
   if (loading) return <div className="lo"><div className="rp" /></div>;
+
+  if (failed) return <div className="lo"><div className="rp"><p className="msg bad" role="alert">Your plan could not be checked. Refresh the page to try again.</p></div></div>;
 
   if (!user) {
     return (
@@ -135,14 +137,38 @@ export default function RoutePlannerPage() {
           <p className="sec-sub">Pay with <strong>{user.email}</strong> so your plan switches on by itself.</p>
         </div>
         <Plans />
+        <HavePaid email={user.email} checkPayment={checkPayment} />
       </section></div>
     );
   }
 
-  return <PlannerForCountry user={user} hasFleet={hasFleet} trialEndsAt={trialEndsAt} />;
+  return <PlannerForCountry user={user} hasFleet={hasFleet} trialEndsAt={trialEndsAt} checkPayment={checkPayment} />;
 }
 
-interface PlannerProps { user: User; hasFleet: boolean; trialEndsAt: Date | null }
+/** For someone whose plan has not switched on after paying. Asks Gumroad for the payment. */
+function HavePaid({ email, checkPayment }: { email?: string; checkPayment: () => Promise<boolean> }) {
+  const [state, setState] = useState<"" | "busy" | "none" | "error">("");
+  const check = async () => {
+    setState("busy");
+    try {
+      if (!await checkPayment()) setState("none");
+    } catch (err) {
+      console.warn("The payment could not be checked:", err);
+      setState("error");
+    }
+  };
+  return (
+    <div className="have-paid">
+      <button type="button" className="btn ghost" disabled={state === "busy"} onClick={check}>{state === "busy" ? "Checking…" : "I have already paid"}</button>
+      <div role="status">
+        {state === "none" && <p className="msg warn">Gumroad shows no running plan for <b>{email}</b>. If you just paid, wait a minute and check again. If you paid with another email, send your Gumroad receipt to support@loadopsai.co and we will switch on your plan.</p>}
+        {state === "error" && <p className="msg bad">Your payment could not be checked. Wait a minute and try again.</p>}
+      </div>
+    </div>
+  );
+}
+
+interface PlannerProps { user: User; hasFleet: boolean; trialEndsAt: Date | null; checkPayment: () => Promise<boolean> }
 
 /** Starts the planner again when the country changes, because every number on it changes too. */
 function PlannerForCountry(props: PlannerProps) {
@@ -176,7 +202,7 @@ function PlannerForCountry(props: PlannerProps) {
   );
 }
 
-function Planner({ hasFleet, trialEndsAt, start, onGarage, children }: PlannerProps & { start: Garage; onGarage: (garage: Garage) => void; children: React.ReactNode }) {
+function Planner({ user, hasFleet, trialEndsAt, checkPayment, start, onGarage, children }: PlannerProps & { start: Garage; onGarage: (garage: Garage) => void; children: React.ReactNode }) {
   const country = useCountry();
   const [trip, setTrip] = useState(START_TRIP);
   const [crossBorder, setCrossBorder] = useState(false);
@@ -207,7 +233,7 @@ function Planner({ hasFleet, trialEndsAt, start, onGarage, children }: PlannerPr
     let active = true;
     callPlanner<{ tripsLeft: number | null }>("/api/trips-left").then((x) => active && setTripsLeft(x.tripsLeft), (err) => console.warn("Trips left could not be read:", err));
     return () => { active = false; };
-  }, []);
+  }, [onTrial]);
 
   // Each search is paid for or limited, so stops are looked up only when they are shown.
   const asked = useRef(new Set<string>());
@@ -328,7 +354,8 @@ function Planner({ hasFleet, trialEndsAt, start, onGarage, children }: PlannerPr
           {view === "week" && <><h1>See what each truck <em>earned</em></h1><p>Loads, {country.metric ? "kilometres" : "miles"}, costs and profit, from Monday to Sunday.</p></>}
         </div>
         {children}
-        {trialEndsAt && <div className="trial">{tripsLeft !== null && <><b>{tripsLeft} of {TRIAL_TRIPS} free trips left.</b> </>}Your trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. <Link href="/pricing">See plans</Link></div>}
+        {trialEndsAt && <div className="trial">{tripsLeft !== null && <><b>{tripsLeft} of {TRIAL_TRIPS} free trips left.</b> </>}Your trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. <Link href="/pricing">{tripsLeft === 0 ? "Choose a plan to keep planning" : "See plans"}</Link></div>}
+        {onTrial && tripsLeft === 0 && <HavePaid email={user.email} checkPayment={checkPayment} />}
         {!onTrial && tripsLeft !== null && <div className="trial"><b>{tripsLeft} of {PLANS[hasFleet ? 1 : 0].tripsPerMonth} trips left.</b> Each trip comes back {PAID_TRIPS_DAYS} days after you plan it.</div>}
       </div>
       <nav className="views" aria-label="Planner">
@@ -462,7 +489,7 @@ function Results({ result, inputs, crossBorder, truck, garage, hasFleet, advice,
               <Metric icon={<LuBanknote />} value={profit ? moneyPerDistance(country, toNumber(inputs.rate) / profit.totalMiles) : "–"} label={`Load pays per ${oneDistance(country)}`} />
               <Metric icon={<LuWallet />} value={profit ? money(profit.profit) : "–"} label="Estimated profit" tone={!profit ? "" : profit.profit < 0 ? "bad" : "good"} />
             </div>
-            {profit && <SaveLoad load={load} hasFleet={hasFleet} onOpen={onOpenLoads} />}
+            {profit && <SaveLoad load={load} plannedMiles={route.distanceMiles} hasFleet={hasFleet} onOpen={onOpenLoads} />}
             {profit && <FuelBudget fuel={profit.fuel} budget={toNumber(inputs.fuelBudget)} />}
             <div className="advice">
               <small><LuCircleCheck aria-hidden="true" />Best recommendation</small>
