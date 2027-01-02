@@ -146,7 +146,7 @@ export default function RoutePlannerPage() {
 }
 
 /** For someone whose plan has not switched on after paying. Asks Gumroad for the payment. */
-function HavePaid({ email, checkPayment }: { email?: string; checkPayment: () => Promise<boolean> }) {
+function HavePaid({ email, checkPayment, quiet = false }: { email?: string; checkPayment: () => Promise<boolean>; quiet?: boolean }) {
   const [state, setState] = useState<"" | "busy" | "none" | "error">("");
   const check = async () => {
     setState("busy");
@@ -159,7 +159,7 @@ function HavePaid({ email, checkPayment }: { email?: string; checkPayment: () =>
   };
   return (
     <div className="have-paid">
-      <button type="button" className="btn ghost" disabled={state === "busy"} onClick={check}>{state === "busy" ? "Checking…" : "I have already paid"}</button>
+      <button type="button" className={quiet ? "paid-link" : "btn ghost"} disabled={state === "busy"} onClick={check}>{state === "busy" ? "Checking…" : "I have already paid"}</button>
       <div role="status">
         {state === "none" && <p className="msg warn">Gumroad shows no running plan for <b>{email}</b>. If you just paid, wait a minute and check again. If you paid with another email, send your Gumroad receipt to support@loadopsai.co and we will switch on your plan.</p>}
         {state === "error" && <p className="msg bad">Your payment could not be checked. Wait a minute and try again.</p>}
@@ -355,7 +355,7 @@ function Planner({ user, hasFleet, trialEndsAt, checkPayment, start, onGarage, c
         </div>
         {children}
         {trialEndsAt && <div className="trial">{tripsLeft !== null && <><b>{tripsLeft} of {TRIAL_TRIPS} free trips left.</b> </>}Your trial ends {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric" })}. <Link href="/pricing">{tripsLeft === 0 ? "Choose a plan to keep planning" : "See plans"}</Link></div>}
-        {onTrial && tripsLeft === 0 && <HavePaid email={user.email} checkPayment={checkPayment} />}
+        {onTrial && <HavePaid email={user.email} checkPayment={checkPayment} quiet={tripsLeft !== 0} />}
         {!onTrial && tripsLeft !== null && <div className="trial"><b>{tripsLeft} of {PLANS[hasFleet ? 1 : 0].tripsPerMonth} trips left.</b> Each trip comes back {PAID_TRIPS_DAYS} days after you plan it.</div>}
       </div>
       <nav className="views" aria-label="Planner">
