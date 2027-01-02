@@ -80,13 +80,13 @@ export async function getSale(id: string): Promise<Sale | null> {
   return { ...sale, over: sale.over || await subscriptionEnded(sale.subscriptionId) };
 }
 
-/** The biggest other purchase that still gives this person access, if any. Earlier payments for the same subscription do not count. */
-export async function findOtherSale(ended: Sale): Promise<Sale | null> {
-  const answer = await ask("/sales", { email: ended.email });
+/** The biggest purchase that gives this person access now, if any. Payments for the subscription of an ended sale do not count. */
+export async function findRunningSale(email: string, ended?: Sale): Promise<Sale | null> {
+  const answer = await ask("/sales", { email });
   if (!answer?.success) throw new Error("Gumroad could not list sales");
   const sales: Sale[] = (answer.sales ?? []).map(readSale);
-  const others = sales.filter((sale) => sale.id && sale.plan && !sale.over && sale.email === ended.email
-    && (!sale.subscriptionId || sale.subscriptionId !== ended.subscriptionId))
+  const others = sales.filter((sale) => sale.id && sale.plan && !sale.over && sale.email === email
+    && (!ended || (sale.id !== ended.id && (!sale.subscriptionId || sale.subscriptionId !== ended.subscriptionId))))
     .sort((a, b) => planRank(b.plan) - planRank(a.plan));
   const asked = new Set<string>();
   for (const { id, subscriptionId } of others) {

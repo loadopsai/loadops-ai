@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { findOtherSale, getSale, planRank, type Sale } from "./gumroad";
+import { findRunningSale, getSale, planRank, type Sale } from "./gumroad";
 
 const CHECK_EVERY_MS = 60 * 60 * 1000;
 const RETRY_AFTER_ERROR_MS = 5 * 60 * 1000;
@@ -37,17 +37,23 @@ async function endPlan(sale: Sale) {
   const { error } = await adminClient()
     .from("user_plans")
     .update({ plan: "free", expires_at: new Date().toISOString() })
-    .eq("email", sale.email)
     .eq("gumroad_sale_id", sale.id);
   if (error) throw new Error(`Could not end the plan: ${error.message}`);
 }
 
 /** Call when a sale is over. Moves to another paid sale if the person has one, or ends the plan. Returns true if it ended. */
 export async function settleEndedSale(sale: Sale): Promise<boolean> {
-  const other = await findOtherSale(sale);
+  const other = await findRunningSale(sale.email, sale);
   if (other) await startPlan(other);
   else await endPlan(sale);
   return !other;
+}
+
+/** Turns on a plan this person has paid for, in case Gumroad's own message never came. Returns true when there is one. */
+export async function startPaidPlan(email: string): Promise<boolean> {
+  const sale = await findRunningSale(email.toLowerCase());
+  if (sale) await startPlan(sale);
+  return Boolean(sale);
 }
 
 const checks = new Map<string, { until: number; ended: Promise<boolean> }>();

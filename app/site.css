@@ -458,6 +458,8 @@
 .lo .rp-head p { margin-top: 6px; font-size: 0.92rem; color: var(--txt3); }
 .lo .rp-head .country { min-width: 230px; }
 .lo .trial { padding: 9px 16px; border: 1px solid var(--blue-m); border-radius: 12px; background: var(--blue-l); font-size: 0.85rem; color: #1e3a8a; }
+.lo .have-paid { display: grid; justify-items: center; gap: 12px; margin-top: 20px; }
+.lo .have-paid .msg { max-width: 560px; }
 .lo .rp-grid { display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 20px; align-items: start; }
 .lo .rp-form fieldset { border: 0; padding: 18px 22px 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .lo .rp-form fieldset + fieldset { margin-top: 16px; border-top: 1px solid var(--border); }
