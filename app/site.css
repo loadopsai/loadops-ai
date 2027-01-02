@@ -455,6 +455,7 @@
 .lo .rp-head h1 { font-size: clamp(1.7rem, 3.5vw, 2.5rem); font-weight: 800; letter-spacing: -0.045em; line-height: 1.06; }
 .lo .rp-head .eyebrow::before { display: none; }
 .lo .rp-head p { margin-top: 6px; font-size: 0.92rem; color: var(--txt3); }
+.lo .rp-head .country { min-width: 230px; }
 .lo .trial { padding: 9px 16px; border: 1px solid var(--blue-m); border-radius: 12px; background: var(--blue-l); font-size: 0.85rem; color: #1e3a8a; }
 .lo .rp-grid { display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 20px; align-items: start; }
 .lo .rp-form fieldset { border: 0; padding: 18px 22px 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
@@ -750,4 +751,11 @@
   .lo .ft-wide { grid-column: 1 / -1; }
   .lo .ft-wide ul { columns: 2; column-gap: 24px; }
 }
+/* The Meta Pixel question and switch */
+.lo.ask { position: fixed; inset: auto 16px 16px; z-index: 90; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; max-width: 860px; margin-inline: auto; padding: 18px 22px; border: 1px solid var(--border2); border-radius: 18px; box-shadow: var(--shadow-l); }
+.lo.ask p { flex: 1 1 340px; margin: 0; font-size: 0.9rem; color: var(--txt2); }
+.lo.ask div { display: flex; flex: 1 0 auto; gap: 10px; }
+.lo.ask .btn { flex: 1; }
+.lo .pixel-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 18px; }
+.lo .pixel-switch p { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .lo *, .lo *::before, .lo *::after { animation: none !important; transition: none !important; } }

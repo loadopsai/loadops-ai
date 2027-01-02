@@ -8,6 +8,7 @@ import type { RouteInfo, Stop, Stops } from "./advice";
 import { BIG_PIN, DARK, drawTrip, findCleanMap, keepClear, makePin, RED, setWorker, svg, type Icon } from "./mapParts";
 import { backupMap, FIRST_WORDS } from "./mapStyle";
 import { mileText } from "./tripPlan";
+import { useCountry } from "./useCountry";
 
 const GREEN = "#0b7a3b", AMBER = "#c2570c", PURPLE = "#7c3aed";
 /** Stops are small dots on the whole trip. They become pins when you zoom in this much. */
@@ -36,6 +37,7 @@ async function findStyle(mapPass: string): Promise<StyleSpecification> {
 /** The planned road on a quiet map, with the stops found along it. */
 export default function TripMap({ route, stops, pickup, delivery }: { route: RouteInfo; stops: Stops; pickup: string; delivery: string }) {
   const box = useRef<HTMLDivElement>(null);
+  const country = useCountry();
   const showAll = useRef<() => void>(undefined);
   const [moved, setMoved] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -81,7 +83,7 @@ export default function TripMap({ route, stops, pickup, delivery }: { route: Rou
           .setPopup(new gl.Popup({ offset: big ? 46 : 30, closeButton: false, maxWidth: "260px" }).setDOMContent(label(title, note))).addTo(view);
       };
       const add = (list: Stop[] | null | undefined, icon: Icon, color: string, kind: string) => list?.forEach((s) => {
-        if (s.lat != null && s.lon != null) pin([s.lon, s.lat], icon, color, s.name, `${kind}, ${mileText(s.mile)}`);
+        if (s.lat != null && s.lon != null) pin([s.lon, s.lat], icon, color, s.name, `${kind}, ${mileText(s.mile, country)}`);
       });
       add(foodStops, "food", PURPLE, "Place to eat");
       add(restStops, "rest", GREEN, "Rest area");
@@ -104,7 +106,7 @@ export default function TripMap({ route, stops, pickup, delivery }: { route: Rou
       if (!closed) setFailed(true);
     });
     return () => { closed = true; map?.remove(); setMoved(false); };
-  }, [polyline, mapPass, fuelStops, restStops, foodStops, pickup, delivery]);
+  }, [polyline, mapPass, fuelStops, restStops, foodStops, pickup, delivery, country]);
 
   return (
     <>
@@ -118,7 +120,7 @@ export default function TripMap({ route, stops, pickup, delivery }: { route: Rou
           .filter(([icon]) => icon !== "food" || foodStops?.length)
           .map(([icon, color, name]) => <li key={icon}><i style={{ background: color }} dangerouslySetInnerHTML={{ __html: svg(icon) }} />{name}</li>)}
       </ul>
-      {places && <p className="stops-note">We planned this from <b>{places[0]}</b> to <b>{places[places.length - 1]}</b>. If a place is wrong, add the street or ZIP code and plan again.</p>}
+      {places && <p className="stops-note">We planned this from <b>{places[0]}</b> to <b>{places[places.length - 1]}</b>. If a place is wrong, add the street or {country.code === "US" ? "ZIP" : "postal"} code and plan again.</p>}
     </>
   );
 }

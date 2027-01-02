@@ -1,15 +1,13 @@
 import { vehicleFor } from "@/app/lib/mapService";
-import { usd, type TripProfit } from "@/app/lib/profit";
+import { distance, distances, money, speedText, tempRange, US, type Country, type DrivingHours } from "@/app/lib/countries";
+import type { TripProfit } from "@/app/lib/profit";
 import type { Forecast, Stop, Stops } from "./advice";
 
 // Works out the timing, stops and money advice for one trip. Everything here comes
 // from the driver's own numbers, the route and the stops found along it.
 
-// Federal limits for one driver of a truck carrying goods: 11 hours of driving after
-// 10 hours off, and a 30-minute break after 8 hours of driving.
-// https://www.ecfr.gov/current/title-49/subtitle-B/chapter-III/subchapter-B/part-395
-const MAX_DRIVE_HOURS = 11;
-const BREAK_AFTER_HOURS = 8;
+// The driving limits come from app/lib/countries.ts. A night is 10 hours off: all at once in the
+// United States, and the 10 hours off that each day needs in Canada.
 const NIGHT_HOURS = 10;
 const BREAK_HOURS = 0.5;
 // After a night's rest, a driver sets off between 4 AM and 8 PM.
@@ -23,8 +21,6 @@ const TRUCK_MPH = 50;
 const EMPTY_MPH = 30;
 // A large chain is worth stopping a little early for.
 const CHAIN_WITHIN_HOURS = 2.5;
-// Stopping an hour early leaves room for traffic.
-const NIGHT_WINDOW = { from: 6, to: 10 };
 const BREAK_WINDOW = { from: 3, to: 7.5 };
 const THIN_PROFIT = 0.15;
 // Our own rule of thumb for a good load: keep a quarter of the pay, and $200 for each day away.
@@ -57,6 +53,8 @@ export interface TripPlan {
   driveHours: number;
   /** The average speed the whole plan is made with. */
   mph: number;
+  /** The driving limits the whole plan is made with. */
+  hours: DrivingHours;
   /** The break on the first day, when that day needs one. */
   breakStop: PlannedStop | null;
   /** The break on every day that needs one. */
@@ -125,7 +123,7 @@ function averageMph({ distanceMiles, driveHours }: { distanceMiles: number; driv
  * `emptyMiles` are driven before pickup, so they use up part of the first day. `zoneShift` is
  * how many hours the clocks at delivery are ahead of pickup, such as -3 from New York to Los Angeles.
  */
-export function planTrip(route: { distanceMiles: number; driveHours: number }, emptyMiles: number, stops: Stops, zoneShift = 0): TripPlan {
+export function planTrip(route: { distanceMiles: number; driveHours: number }, emptyMiles: number, stops: Stops, zoneShift = 0, limits: DrivingHours = US.hours): TripPlan {
   const mph = averageMph(route, emptyMiles);
   const nights: PlannedStop[] = [];
   const breaks: TripPlan["breaks"] = [];
@@ -133,13 +131,13 @@ export function planTrip(route: { distanceMiles: number; driveHours: number }, e
   let position = -emptyMiles;
   const driveDay = (to: number) => {
     const hours = (to - position) / mph;
-    const needsBreak = hours > BREAK_AFTER_HOURS;
-    if (needsBreak) breaks.push({ ...pickStop(stops, position, mph, BREAK_WINDOW, BREAK_AFTER_HOURS), day: days.length + 1 });
+    const needsBreak = limits.breakAfter !== null && hours > limits.breakAfter;
+    if (needsBreak) breaks.push({ ...pickStop(stops, position, mph, BREAK_WINDOW, limits.breakAfter!), day: days.length + 1 });
     days.push(hours + (needsBreak ? BREAK_HOURS : 0));
   };
 
-  while ((route.distanceMiles - position) / mph > MAX_DRIVE_HOURS) {
-    const night = pickStop(stops, position, mph, NIGHT_WINDOW, MAX_DRIVE_HOURS);
+  while ((route.distanceMiles - position) / mph > limits.drive) {
+    const night = pickStop(stops, position, mph, { from: limits.nightFrom, to: limits.nightTo }, limits.drive);
     driveDay(night.mile);
     nights.push(night);
     position = night.mile;
@@ -151,6 +149,7 @@ export function planTrip(route: { distanceMiles: number; driveHours: number }, e
   return {
     driveHours,
     mph,
+    hours: limits,
     breakStop: firstBreak,
     breaks,
     nights,
@@ -230,37 +229,36 @@ export const hoursText = (hours: number) => {
 /** All the driving to plan for. A very short trip still says half an hour. */
 export const drivingText = ({ driveHours }: TripPlan) => hoursText(Math.max(0.5, driveHours));
 
-const num = (n: number) => n.toLocaleString("en-US");
-/** "mile 481", or a spot on the empty drive to pickup when that drive is a long one. */
-export const mileText = (mile: number) => (mile > 0 ? `mile ${num(mile)}` : `${num(-mile)} miles before pickup`);
+/** "mile 481" or "km 774", or a spot on the empty drive to pickup when that drive is a long one. */
+export const mileText = (mile: number, country: Country) => (mile > 0 ? `${country.metric ? "km" : "mile"} ${distance(country, mile)}` : `${distance(country, -mile)} ${distances(country)} before pickup`);
 /** Where to look when no named place was found. */
-export const lookBy = (mile: number) => (mile > 0 ? `before mile ${num(mile)}` : `about ${num(-mile)} miles before pickup`);
+export const lookBy = (mile: number, country: Country) => `${mile > 0 ? "before" : "about"} ${mileText(mile, country)}`;
 
-const placeText = (stop: PlannedStop) => (stop.place ? `${stop.place.name}, ${mileText(stop.mile)}` : `a truck stop ${lookBy(stop.mile)}`);
+const placeText = (stop: PlannedStop, country: Country) => (stop.place ? `${stop.place.name}, ${mileText(stop.mile, country)}` : `a truck stop ${lookBy(stop.mile, country)}`);
 
 /** Whether the load is worth it, from what it pays and what it costs. */
-export function loadVerdict(rate: number, trip: TripProfit, days: number, emptyReturn: number, tollMiles?: number): string {
+export function loadVerdict(rate: number, trip: TripProfit, days: number, emptyReturn: number, tollMiles: number | undefined, country: Country): string {
   const { profit, totalCost, tolls } = trip;
-  if (profit <= 0) return `Do not take this load at ${usd(rate)}. It costs you about ${usd(totalCost)} to run. Ask for more than that, or pass.`;
+  if (profit <= 0) return `Do not take this load at ${money(rate)}. It costs you about ${money(totalCost)} to run. Ask for more than that, or pass.`;
   const checkTolls = tolls ? ""
     : tollMiles === undefined ? " You entered no tolls, so check those first."
-    : tollMiles > 0 ? ` This route has ${tollMiles >= 1.5 ? `about ${num(Math.round(tollMiles))} miles of toll road` : "a toll road or bridge"} and you entered no tolls, so add them first.`
+    : tollMiles > 0 ? ` This route has ${tollMiles >= 1.5 ? `about ${distance(country, tollMiles)} ${distances(country)} of toll road` : "a toll road or bridge"} and you entered no tolls, so add them first.`
     : " We found no toll roads on this route.";
   const goodRate = Math.ceil(Math.max(totalCost / (1 - GOOD_PROFIT), totalCost + days * GOOD_PER_DAY) / 50) * 50;
-  if (profit < rate * THIN_PROFIT) return `Ask for more before you take this load. You would keep only about ${usd(profit)} of ${usd(rate)}. Try for about ${usd(goodRate)}.${checkTolls}`;
+  if (profit < rate * THIN_PROFIT) return `Ask for more before you take this load. You would keep only about ${money(profit)} of ${money(rate)}. Try for about ${money(goodRate)}.${checkTolls}`;
   if (profit < rate * GOOD_PROFIT || profit < days * GOOD_PER_DAY) {
     const wayHome = emptyReturn > profit ? ` Driving back empty would cost more than that, so have a load back ready first.` : "";
-    return `Be careful with this load. It covers your costs, but you keep only about ${usd(profit)}${days > 1 ? ` for ${days} days away` : ""}.${wayHome} Try for about ${usd(goodRate)}.${checkTolls}`;
+    return `Be careful with this load. It covers your costs, but you keep only about ${money(profit)}${days > 1 ? ` for ${days} days away` : ""}.${wayHome} Try for about ${money(goodRate)}.${checkTolls}`;
   }
-  return `The numbers work for this load. You keep about ${usd(profit)}. If the broker asks for a lower price, ${usd(totalCost)} only covers your costs.${checkTolls}`;
+  return `The numbers work for this load. You keep about ${money(profit)}. If the broker asks for a lower price, ${money(totalCost)} only covers your costs.${checkTolls}`;
 }
 
 /** The one thing to plan for on the road. */
-export function roadStep({ nights, breakStop, driveHours }: TripPlan): string {
-  if (nights.length > 1) return `Plan ${nights.length} nights on the road. Stop the first night at ${placeText(nights[0])}.`;
-  if (nights.length) return `Plan one night on the road, at ${placeText(nights[0])}.`;
-  if (driveHours > MAX_DRIVE_HOURS - 1) return "You can do it in one day, but it is close to the 11-hour driving limit. One long delay could mean a night on the road.";
-  if (breakStop) return `You can do it in one day. Take your 30-minute break at ${placeText(breakStop)}.`;
+export function roadStep({ nights, breakStop, driveHours, hours }: TripPlan, country: Country): string {
+  if (nights.length > 1) return `Plan ${nights.length} nights on the road. Stop the first night at ${placeText(nights[0], country)}.`;
+  if (nights.length) return `Plan one night on the road, at ${placeText(nights[0], country)}.`;
+  if (driveHours > hours.drive - 1) return `You can do it in one day, but it is close to the ${hours.drive}-hour driving limit. One long delay could mean a night on the road.`;
+  if (breakStop) return `You can do it in one day. Take your 30-minute break at ${placeText(breakStop, country)}.`;
   return "You can do it in one day.";
 }
 
@@ -271,8 +269,8 @@ export function tripForecast(pickup: Forecast[] | undefined, delivery: Forecast[
   return { pickup: pickup?.[1] ?? null, delivery: delivery?.[1 + arriveDay] ?? null };
 }
 
-export const forecastText = (place: string, f: Forecast) =>
-  `${place} on ${dayName(f.date)}: ${f.condition.toLowerCase()}, ${f.lowF} to ${f.highF}°F${f.gustMph != null ? `, wind gusts up to ${f.gustMph} mph` : ""}.`;
+export const forecastText = (place: string, f: Forecast, country: Country) =>
+  `${place} on ${dayName(f.date)}: ${f.condition.toLowerCase()}, ${tempRange(country, f.lowF, f.highF)}${f.gustMph != null ? `, wind gusts up to ${speedText(country, f.gustMph)}` : ""}.`;
 
 export function weatherWarning(days: (Forecast | null)[]): string {
   const known = days.filter((d) => d !== null);

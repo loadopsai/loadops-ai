@@ -1,3 +1,4 @@
+import type { Country } from "@/app/lib/countries";
 import { calcProfit, type TripProfit } from "@/app/lib/profit";
 import { supabase } from "@/app/lib/supabase";
 
@@ -19,11 +20,17 @@ export interface NewLoad {
   mpg: number;
   fuel_price: number;
   other_per_mile: number;
+  /** Missing for loads in the United States. Money is in that country's currency. Miles, gallons and prices for each are the same units everywhere. */
+  country?: string;
 }
 export interface SavedLoad extends NewLoad { id: string; created_at: string }
 
-const COLUMNS = "id, created_at, taken_on, pickup, delivery, truck_id, truck_name, truck_type, rate, loaded_miles, empty_miles, tolls, mpg, fuel_price, other_per_mile";
+// Every column, because the country column is missing until the newest planner-tables.sql has been run.
+const COLUMNS = "*";
 export const LOADS_SHOWN = 300;
+
+/** Dollars of two countries cannot be compared or added up, so each country shows its own loads. */
+export const inCountry = (loads: SavedLoad[], country: Country) => loads.filter((load) => (load.country ?? "US") === country.code);
 
 function check(error: { message: string } | null) {
   if (error) throw new Error(error.message);

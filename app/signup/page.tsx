@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import AuthShell from "@/app/component/site/AuthShell";
 import PasswordField from "@/app/component/site/PasswordField";
 import { Recording } from "@/app/component/site/ProductVideo";
+import { CHOICES, distances, US } from "@/app/lib/countries";
 import { TRIAL_OFFER } from "@/app/lib/plans";
 import { supabase } from "@/app/lib/supabase";
 
@@ -28,6 +29,7 @@ function SignupForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState(wanted === "dispatcher" ? "dispatcher" : "carrier");
+  const [country, setCountry] = useState<string>(US.code);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
@@ -39,7 +41,7 @@ function SignupForm() {
     setBusy(true);
     setError("");
     setTaken(false);
-    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { role }, emailRedirectTo: `${window.location.origin}/route-planner` } });
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { role, ...(CHOICES.length > 1 && { country }) }, emailRedirectTo: `${window.location.origin}/route-planner` } });
     if (error) {
       setError(error.message);
       setBusy(false);
@@ -87,6 +89,7 @@ function SignupForm() {
             <label key={r.value}><input type="radio" name="role" value={r.value} checked={role === r.value} onChange={() => setRole(r.value)} /><i aria-hidden="true">{r.icon}</i>{r.label}</label>
           ))}
         </fieldset>
+        {CHOICES.length > 1 && <label className="field">Country<select value={country} onChange={(e) => setCountry(e.target.value)}>{CHOICES.map((c) => <option key={c.code} value={c.code}>{c.name}: {c.currency}, {distances(c)}</option>)}</select></label>}
         <label className="field">Email<input type="email" required autoComplete="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <PasswordField label="Password" value={password} onChange={setPassword} isNew />
         <label className="check"><input type="checkbox" required /><span>I am 18 or older and agree to the <Link href="/terms-of-service">Terms</Link> and <Link href="/privacy-policy">Privacy Policy</Link>.</span></label>
